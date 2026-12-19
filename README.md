@@ -43,11 +43,21 @@ Le modèle initial reste le couvercle à bords sur pivots latéraux avec bagues.
 | --- | --- | --- |
 | [Plat](https://techno-melh-xyz.github.io/boites-rangement/boite-charniere/?couvercle=plat&pivot=simple) | Latérales, tenons intégrés | 6 sans bagues, 8 avec bagues |
 | À bords | Latérales | 10 sans bagues, 12 avec bagues |
-| [À bords](https://techno-melh-xyz.github.io/boites-rangement/boite-charniere/?charnieres=interieures) | Intérieures, deux groupes de cinq lames | 20, plus deux axes à fournir séparément |
+| [À bords](https://techno-melh-xyz.github.io/boites-rangement/boite-charniere/?charnieres=interieures) | Intérieures, deux groupes de cinq lames | 20, plus deux axes et dix vis à fournir séparément |
 
 En mode **Plat**, la pièce 6 remplace les cinq pièces du couvercle. Sa hauteur est celle de la plaque. La hauteur du socle est mesurée sous le plateau. L’encombrement fermé comprend les oreilles qui dépassent du plateau.
 
-En mode **À l’intérieur**, les flancs restent sans perçage. Les tenons des lames se montent depuis l’intérieur dans les mortaises des deux dos. Les arrondis dépassent à l’arrière et sont inclus dans la profondeur indiquée. Avant de monter les flancs, préparer les groupes 11 à 15 et 16 à 20, puis relier les deux dos comme détaillé dans le guide. Chaque axe mesure cinq épaisseurs de plaque plus quatre intervalles de 0,3 mm. Pour une plaque de 3 mm, prévoir deux axes de 16,2 mm, de diamètre 3 mm par défaut (réglable de 2 à 4 mm). Le test reprend une lame et sa mortaise. Les axes apparaissent dans la vue 3D et sont exclus du SVG. Contrôler les jeux sur la matière réelle avant collage.
+### Charnières intérieures à double tenon
+
+[Voir les fixations de dos](https://techno-melh-xyz.github.io/boites-rangement/boite-charniere/?charnieres=interieures&vue=dos)
+
+Les flancs restent sans perçage. Chaque lame comporte deux tenons qui traversent la paroi arrière et une vis la fixe depuis l’extérieur, à mi-distance des deux tenons. Le dos du socle (pièce 3) reçoit douze mortaises et six vis. Celui du couvercle (pièce 8) reçoit huit mortaises et quatre vis. Les deux arrondis dépassent à l’arrière et sont compris dans la profondeur indiquée.
+
+Le champ **Ø de passage des vis** règle le diamètre final des trous dans les deux parois, compensation laser comprise. Il vaut 2,2 mm par défaut en épaisseur 3 mm. La plage du réglage dépend de l’épaisseur. Les hauteurs minimales des dos tiennent compte de la place nécessaire aux deux tenons et au passage de vis.
+
+1. Découper le **Plan de test seul**. Insérer les deux tenons dans les mortaises de l’éprouvette. Le trou central de la plaque sert à repérer l’avant-trou dans le chant de la lame. Réaliser cet avant-trou séparément et choisir un diamètre adapté à la vis et à la matière. La profondeur totale disponible, dos compris, vaut trois fois l’épaisseur de plaque. Utiliser une vis plus courte. Vérifier la tenue sans fendre la lame, particulièrement dans les plaques fines.
+2. Préparer les groupes 11 à 15 et 16 à 20. Chaque axe mesure cinq épaisseurs de plaque plus quatre intervalles de 0,3 mm. Pour une plaque de 3 mm, prévoir deux axes de 16,2 mm, de diamètre 3 mm par défaut (réglable de 2 à 4 mm).
+3. Avant de monter les flancs, emboîter les tenons depuis l’intérieur, puis prépercer les chants et visser depuis l’extérieur. Tester le débattement et l’espace disponible pour les têtes de vis avant le serrage final. Les vis et les axes sont à fournir séparément. La vue de dos montre les passages de vis libres.
 
 ### Pivots latéraux
 

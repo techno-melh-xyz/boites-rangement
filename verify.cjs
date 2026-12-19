@@ -135,8 +135,8 @@ function checkNew(o){
    assert(!/NaN|undefined|Infinity|<text/.test(raw));
    if(o.internal){
      const num=mode==='box'?10:mode==='test'?1:11;
-     assert.equal((raw.match(/<rect /g)||[]).length,num);
-     assert.equal((raw.match(/<circle /g)||[]).length,num)
+     assert.equal((raw.match(/<rect /g)||[]).length,2*num);
+     assert.equal((raw.match(/<circle /g)||[]).length,2*num)
    }
  }
  for(const p of [...m.parts,...m.sample]){
@@ -158,21 +158,45 @@ function checkNew(o){
  const same=(a,b)=>assert(Math.abs(a-b)<eps,a+' ≠ '+b);
  if(o.internal){
    assert.equal(m.pins.length,2);
-   assert.equal(m.parts[2].slots.length,6);
-   assert.equal(m.parts[7].slots.length,4);
+   const screw=o.screw??Math.min(2.2,G.limits(o).screw[1]);
+   for(const [wall,n] of [[m.parts[2],6],[m.parts[7],4],[m.sample[1],1]]){
+     assert.equal(wall.slots.length,2*n);
+     assert.equal(wall.holes.length,n);
+     for(const [i,[x,z,r]] of wall.holes.entries()){
+       same(r,screw/2);same(wall.bores[i][2],r-o.burn);
+       const slots=wall.slots.filter(([a])=>Math.abs(a+o.play+t/2-x)<eps).sort((a,b)=>a[1]-b[1]);
+       assert.equal(slots.length,2);
+       const lower=slots[0][1]+slots[0][3],upper=slots[1][1];
+       same(z,(lower+upper)/2);
+       assert(z-r>lower&&z+r<upper);
+       for(const [u,v,w,h] of slots){
+         same(x,u+w/2);
+         if(wall===m.sample[1])assert(v>wall.p[0][1]&&v+h<wall.p[2][1]);
+         else assert(v>t-o.h&&v+h<o.l-t)
+       }
+     }
+   }
    same(m.hole,o.pin/2+o.slack);
    for(const [i,p] of m.parts.slice(10).entries()){
      const pin=m.pins[Math.floor(i/5)],wall=m.parts[p.lid?7:2];
      assert.equal(p.lid,i%5%2===1);
      same(p.origin,pin.origin+(i%5)*(t+.3));
      same(pin.length,5*t+1.2);
-     const slot=wall.slots.findIndex(([x])=>Math.abs(x+o.play-p.origin)<eps);
-     assert(slot>=0);
-     const [x,y,w,h]=wall.slots[slot];
-     const [a,b,c,d]=wall.mortises[slot];
-     same(w,t+2*o.play);same(c,w-2*o.burn);same(d,h-2*o.burn);
-     same(a,x+o.burn);same(b,y+o.burn);
-     for(const z of [y+o.play,y+h-o.play])assert(p.p.some(([u,v])=>Math.abs(u)<eps&&Math.abs(v-z)<eps));
+     const matching=wall.slots.map((slot,j)=>j).filter(j=>Math.abs(wall.slots[j][0]+o.play-p.origin)<eps);
+     assert.equal(matching.length,2);
+     for(const j of matching){
+       const [x,y,w,h]=wall.slots[j];
+       const [a,b,c,d]=wall.mortises[j];
+       same(w,t+2*o.play);same(c,w-2*o.burn);same(d,h-2*o.burn);
+       same(a,x+o.burn);same(b,y+o.burn);
+       for(const z of [y+o.play,y+h-o.play])assert(p.p.some(([u,v])=>Math.abs(u)<eps&&Math.abs(v-z)<eps))
+     }
+     const screwAxis=wall.holes.find(([x])=>Math.abs(x-p.origin-t/2)<eps);
+     assert(screwAxis);
+     const z=screwAxis[1];
+     assert(p.p.some(([u,v],j)=>Math.abs(u-t)<eps&&Math.abs(p.p[j+1]?.[0]-t)<eps&&
+       Math.min(v,p.p[j+1][1])<z&&Math.max(v,p.p[j+1][1])>z));
+     same(Math.max(...p.p.map(([u])=>u)),3*t);
      assert(p.p.every(([u,v])=>v<o.l-t&&v>t-o.h));
      same(p.bores[0][2],m.hole-o.burn)
    }
@@ -210,12 +234,26 @@ function checkNew(o){
 for(const t of [2,2.01,2.75,3,3.98,4,5,5.75,6])for(const small of [true,false])for(const extreme of [true,false]){
  for(const mode of [{flat:true,bushing:false},{flat:true,bushing:true},{internal:true,bushing:false,pin:extreme?4:2}]){
    const o={...defaultBox,...G.defaults(t),t,...mode,pitch:small?6:1.5,burn:extreme?.2:0,slack:extreme?.6:.05,play:extreme?.2:0,space:small?1:10,notch:small};
+   if(o.internal)o.screw=G.limits(o).screw[extreme?1:0];
    const bounds=G.limits(o);
    for(const key of ['w','d','h','l'])o[key]=small?Math.ceil(bounds[key][0]*10-1e-8)/10:bounds[key][1];
    checkNew(o)
  }
 }
 checkNew({...defaultBox,internal:true,pin:3,slack:.15});
+for(const t of [2,2.1,2.75,3,3.98,4,5,6]){
+ const o={...defaultBox,t,internal:true,pin:3,slack:.15,play:.2};
+ for(let k=12;k<=Math.round(G.limits(o).screw[1]*10);k++){
+   o.screw=k/10;
+   const limits=G.limits(o);
+   o.l=Math.ceil(limits.l[0]*10-1e-8)/10;
+   o.h=Math.ceil(limits.h[0]*10-1e-8)/10;
+   checkNew(o);
+   assert.throws(()=>G.make({...o,l:o.l-.1}));
+   assert.throws(()=>G.make({...o,h:o.h-.1}))
+ }
+}
+for(const screw of [0,1.1,2.5,NaN])assert.throws(()=>G.make({...defaultBox,internal:true,pin:3,screw}));
 checkNew({...sampleBox,flat:true,...G.defaults(4)});
 assert.throws(()=>G.make({...defaultBox,flat:true,internal:true}));
 assert.throws(()=>G.make({...defaultBox,internal:true,pin:6}));

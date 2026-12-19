@@ -24,6 +24,7 @@
 <button id="innerPivot" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="1"/><path d="M5 4h4v8H5zM15 4h4v8h-4z"/></svg>À l’intérieur</button>
 </div></div>
 <p class="hint" id="lidInfo" aria-live="polite"></p>
+<button id="fixView" class="link" hidden>Voir les fixations de dos</button>
 </section>
 <section><h3>Dimensions extérieures</h3><div id="dims"></div></section>
 <section><h3>Matériau</h3>
@@ -38,7 +39,7 @@
 <button id="bushed" aria-pressed="true"><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10"/><circle r="7"/><path d="M-3.5-3.5H3.5V3.5H-3.5Z" transform="rotate(26)"/></svg>Avec bagues</button>
 </div>
 </div>
-<div id="pinFields" hidden></div>
+<div id="pinFields" hidden><h3>Axes et vis de fixation</h3></div>
 <p id="pivotInfo" class="hint" aria-live="polite"></p>
 </section>
 <section class="options"><label class="row">Encoche d’ouverture<input autocomplete="off" id="notch" type="checkbox" role="switch" checked></label>
@@ -91,8 +92,9 @@
 <li id="lidStep"></li>
 <li id="ringGuide"></li>
 <li id="baseStep"></li>
+<li id="screwStep" hidden></li>
 <li id="pinStep" hidden></li>
 <li><b>Faire un essai à sec.</b> Vérifier l’ouverture et le jeu avant collage. Si nécessaire, coller uniquement les assemblages fixes. Laisser les pivots libres. La simulation s’arrête à 110° sans butée mécanique.</li></ol>
 <p>Le profil Contreplaqué propose une compensation de départ à calibrer. Les valeurs d’Isorel et de PMMA reprennent les profils de Photophore. Le rendu des matériaux est indicatif.</p>
 <p><b>Exemple en contreplaqué de 4 mm</b><br>Largeur 79,7 mm, profondeur 60 mm, socle 58,5 mm et couvercle 20 mm.</p><button id="example" class="secondary">Charger cet exemple à bords et pivots latéraux</button></div></dialog>
-<script src="earcut.js"></script><script src="geometry.js?v=couvercles1"></script><script src="view.js?v=couvercles1"></script><script src="app.js?v=couvercles1"></script></body></html>
+<script src="earcut.js"></script><script src="geometry.js?v=vis1"></script><script src="view.js?v=couvercles1"></script><script src="app.js?v=vis1"></script></body></html>

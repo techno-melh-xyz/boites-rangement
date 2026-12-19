@@ -28,22 +28,31 @@ const Geo=(()=>{
  }
  // Une charnière intérieure comporte trois lames fixes et deux lames mobiles.
  // Le centre de l'axe est à l'aplomb du bord arrière, sur le plan de fermeture.
- function hardware({t,pin=3,slack}){
+ // La vis entre dans le chant de la lame. Seul le dos est percé au laser.
+ function maxPassage(t){return Math.min(3.2,Math.floor(t*8+1e-8)/10)}
+ function hardware({t,pin=3,slack,screw=Math.min(2.2,maxPassage(t))}){
    const hole=pin/2+slack,R=hole+.8*t,relief=R+slack+.25;
    const step=t+.3,span=4*step+t;
-   return {pin,hole,R,relief,step,span,tab:relief+.75*t,tabHeight:1.25*t}
+   // Deux tenons symétriques autour de la vis. Garder du bois de chaque côté
+   // du trou, y compris au jeu de mortaise maximal de 0,2 mm par face.
+   const tab=relief+.6*t,tabHeight=.95*t;
+   const gap=Math.max(1.5*t,2*screw+.3,screw+.8*t+.4);
+   const center=tab+tabHeight+gap/2,end=tab+2*tabHeight+gap;
+   const minHeight=end+1.65*t;
+   return {pin,hole,R,relief,step,span,screw,center,tabHeight,tabs:[tab,end-tabHeight],end,minHeight}
  }
- function limits({t,bushing,fit=0,ring,slack,ear,flat=false,internal=false,pin=3}){
+ function limits({t,bushing,fit=0,ring,slack,ear,flat=false,internal=false,pin=3,screw}){
    const ceil=v=>Math.ceil(v*100-1e-8)/100;
-   const hinge=hardware({t,pin,slack});
+   const hinge=hardware({t,pin,slack,screw});
    const R=internal?hinge.R:bushing?ear/2:2*t;
    return {
+     screw:[1.2,maxPassage(t)],
      // Au moins une demi-épaisseur entre l’angle du carré et le bord de la bague.
      ring:[ceil(Math.SQRT2*(t+2*fit)+t),4*t],
      ear:[ceil(Math.max(4*t,ring+2*slack+1.4*t)),6*t],
      w:[Math.max(40,internal?2*hinge.span+6*t:t*10),360],d:[Math.max(40,t*10+R),300],
-     h:[Math.max(20,t*6.5,R+3.5*t),180],
-     l:[Math.max(12,5*t,internal?hinge.relief+3.8*t:flat?0:R+slack+.45+2.5*t),100]
+     h:[Math.max(20,t*6.5,R+3.5*t,internal?hinge.minHeight:0),180],
+     l:[Math.max(12,5*t,internal?hinge.minHeight:flat?0:R+slack+.45+2.5*t),100]
    }
  }
  function make(o){
@@ -59,11 +68,21 @@ const Geo=(()=>{
        ear<range.ear[0]-1e-8 || ear>range.ear[1]+1e-8 || (!flat&&l<range.l[0]-1e-8) ||
        h<range.h[0]-1e-8 ))throw Error('Cotes de charnière incompatibles.');
    const hole=internal?hinge.hole:(bushing?ring/2:Math.SQRT2*t/2)+slack;
-   if(internal&&(w<range.w[0]-1e-8||l<range.l[0]-1e-8))throw Error('Espace insuffisant pour les charnières intérieures.');
+   if(internal&&(!Number.isFinite(hinge.screw)||hinge.screw<range.screw[0]||hinge.screw>range.screw[1]))throw Error('Diamètre de passage incompatible avec l’épaisseur.');
+   if(internal&&(w<range.w[0]-1e-8||l<range.l[0]-1e-8||h<range.h[0]-1e-8))throw Error('Espace insuffisant pour les charnières intérieures.');
    const groups=internal?[w/4,3*w/4].map(x=>x-hinge.span/2):[];
    const recesses=groups.map(x=>[x-.3,x+hinge.span+.3]);
    const blades=groups.flatMap(start=>Array.from({length:5},(_,i)=>({x:start+i*hinge.step,lid:i%2===1})));
    if(o.h<6.5*t-1e-8||(!flat&&l<5*t-1e-8)||D<10*t-1e-8||w<10*t-1e-8)throw Error('Dimensions insuffisantes pour cette épaisseur.');
+   // Même implantation des perçages sur les dos et sur l'éprouvette.
+   function mounting(xs,lid){
+     const sign=lid?1:-1;
+     const holes=xs.map(x=>[x+t/2,sign*hinge.center,hinge.screw/2]);
+     const slots=xs.flatMap(x=>hinge.tabs.map(z=>[
+       x-play,(lid?z:-z-hinge.tabHeight)-play,t+2*play,hinge.tabHeight+2*play
+     ]));
+     return {holes,slots}
+   }
    // Les intervalles sont communs aux deux faces d’un même assemblage.
    function joints(a,b){
      const n=Math.max(1,Math.floor(((b-a)/(pitch*t)+.25)/2));
@@ -96,9 +115,8 @@ const Geo=(()=>{
      part(lid?'Dessus':'Fond',p,[],'xy',lid?zx:-h,lid);
      for(const back of [false,true]){
        let j=back?backJ:frontJ, gap=slack+.15;
-       const slots=internal&&back?blades.filter(v=>v.lid===lid).map(({x})=>[
-         x-play,(lid?hinge.tab:-hinge.tab-hinge.tabHeight)-play,t+2*play,hinge.tabHeight+2*play
-       ]):[];
+       const xs=internal&&back?blades.filter(v=>v.lid===lid).map(v=>v.x):[];
+       const {holes,slots}=mounting(xs,lid);
        p=[];
        if(lid&&back&&!internal){
          // Tenons d'axe de section carrée, épaulement avec jeu latéral.
@@ -116,7 +134,7 @@ const Geo=(()=>{
          edge(p,1,z1,r+.25,left,-t,j);
          p.push([left+gap,r+.25],[left+gap,t/2],[0,t/2])
        }else edge(p,1,z1,z0,left,-t,j);
-       part((back?'Dos':'Façade')+(lid?(back&&!internal?' avec pivots':' du couvercle'):' du socle'),p,[],'xz',back?rear:b,lid,parts,slots)
+       part((back?'Dos':'Façade')+(lid?(back&&!internal?' avec pivots':' du couvercle'):' du socle'),p,holes,'xz',back?rear:b,lid,parts,slots)
      }
      p=[];
      if(lid) {
@@ -140,9 +158,12 @@ const Geo=(()=>{
    }
    if(internal){
      // Les talons des lames s'appuient sur les faces intérieures des deux dos.
-     const {tab:A,tabHeight,span,pin}=hinge,B=A+tabHeight,C=B+.5*t;
-     const reach=Math.max(R,2.4*t);
-     const profile=[[0,-R],[t,-R],[t,-A],[0,-A],[0,-B],[t,-B],[t,-C],[reach,-C],[reach,0]];
+     const {tabs,tabHeight,span,pin,end}=hinge;
+     const reach=3*t,tip=end+.35*t;
+     const profile=[[0,-R],[t,-R]];
+     for(const z of tabs)profile.push([t,-z],[0,-z],[0,-z-tabHeight],[t,-z-tabHeight]);
+     // L'épaulement repose sur le dos entre les deux tenons.
+     profile.push([t,-tip],[reach,-tip],[reach,0]);
      for(let i=1;i<=16;i++){
        const a=pi*i/32;
        profile.push([reach*Math.cos(a),R*Math.sin(a)])
@@ -157,10 +178,11 @@ const Geo=(()=>{
        const p=[];arc(p,0,0,pin/2,0,2*pi*47/48,47);
        pins.push({p,holes:[],plane:'yz',origin:x,lid:false,length:span,hardware:true})
      }
-     // Un tenon réel, son logement et l'alésage pour le rond choisi.
-     part('Test • lame',profile,[[0,0,hole]],'',0,false,sample);
-     part('Test • mortaise',[[0,0],[4*t,0],[4*t,4*t],[0,4*t]],[],'',0,false,sample,
-       [[1.5*t-play,2*t-tabHeight/2-play,t+2*play,tabHeight+2*play]]);
+     // Éprouvette limitée à une lame et au fragment de dos correspondant.
+     const test=mounting([-t/2],false),bottom=-end-.8*t;
+     part('Test • lame à deux tenons',profile,[[0,0,hole]],'',0,false,sample);
+     part('Test • fixation vissée',[[-2*t,bottom],[2*t,bottom],[2*t,-hinge.relief],[-2*t,-hinge.relief]],
+       test.holes,'',0,false,sample,test.slots);
    }
    // Les bagues sont solidaires des pivots. Leurs faces affleurent les flancs.
    function addRing(name,x,target){
