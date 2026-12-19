@@ -37,7 +37,21 @@ Lancer `node verify.cjs` pour les contrôles géométriques. La triangulation ut
 
 En haut à gauche, le logo et « Retour aux applications » ouvrent le [portail MELH](https://applications.techno-melh.xyz/). « Toutes les boîtes » revient au catalogue. Ces deux liens restent accessibles indépendamment du menu géré dans Moodle.
 
-Le réglage par défaut **Avec bagues** ajoute deux bagues aux dix pièces du coffret. Leur carré intérieur s’emboîte sur chaque tenon de la traverse 8 et leur diamètre extérieur tourne dans les flancs du socle. En **Pivot simple**, les tenons tournent directement dans les perçages. Le changement de mode recalcule les flancs et le couvercle.
+Le modèle initial reste le couvercle à bords sur pivots latéraux avec bagues.
+
+| Couvercle | Charnières | Pièces à découper, hors test |
+| --- | --- | --- |
+| [Plat](https://techno-melh-xyz.github.io/boites-rangement/boite-charniere/?couvercle=plat&pivot=simple) | Latérales, tenons intégrés | 6 sans bagues, 8 avec bagues |
+| À bords | Latérales | 10 sans bagues, 12 avec bagues |
+| [À bords](https://techno-melh-xyz.github.io/boites-rangement/boite-charniere/?charnieres=interieures) | Intérieures, deux groupes de cinq lames | 20, plus deux axes à fournir séparément |
+
+En mode **Plat**, la pièce 6 remplace les cinq pièces du couvercle. Sa hauteur est celle de la plaque. La hauteur du socle est mesurée sous le plateau. L’encombrement fermé comprend les oreilles qui dépassent du plateau.
+
+En mode **À l’intérieur**, les flancs restent sans perçage. Les tenons des lames se montent depuis l’intérieur dans les mortaises des deux dos. Les arrondis dépassent à l’arrière et sont inclus dans la profondeur indiquée. Avant de monter les flancs, préparer les groupes 11 à 15 et 16 à 20, puis relier les deux dos comme détaillé dans le guide. Chaque axe mesure cinq épaisseurs de plaque plus quatre intervalles de 0,3 mm. Pour une plaque de 3 mm, prévoir deux axes de 16,2 mm, de diamètre 3 mm par défaut (réglable de 2 à 4 mm). Le test reprend une lame et sa mortaise. Les axes apparaissent dans la vue 3D et sont exclus du SVG. Contrôler les jeux sur la matière réelle avant collage.
+
+### Pivots latéraux
+
+Sur le modèle à bords, le réglage par défaut **Avec bagues** ajoute deux bagues aux dix pièces du coffret. Leur carré intérieur s’emboîte sur chaque tenon de la traverse 8 et leur diamètre extérieur tourne dans les flancs du socle. En **Pivot simple**, les tenons tournent directement dans les perçages. Le changement de mode recalcule les flancs et le couvercle.
 
 | Épaisseur | Ø bague | Ø logement | Ø oreille | Carré nominal |
 | --- | --- | --- | --- | --- |
@@ -48,4 +62,4 @@ Les valeurs du tableau sont les dimensions physiques visées avant ajout de la c
 
 Le menu **Plan de découpe** affiche la boîte seule (par défaut), la boîte et le test sur une même plaque, ou le test seul. **Exporter le SVG** reprend le plan sélectionné, même après un retour à la vue 3D. Le plan combiné conserve les numéros de la boîte et attribue les derniers numéros aux pièces du test. Le guide de montage montre toujours la boîte seule.
 
-Les réglages avancés proposent un export séparé des bagues et des dix autres pièces. Pour une découpe séparée, utiliser la même épaisseur, vérifier la compensation de chaque plaque et conserver le mode avec bagues pour les deux exports. Commencer par l’éprouvette. La bague doit être solidaire de son tenon, sans adhérer au flanc. Une validation physique est nécessaire selon les tolérances de découpe.
+Les réglages avancés proposent un export séparé des bagues et des six ou dix autres pièces. Pour une découpe séparée, utiliser la même épaisseur, vérifier la compensation de chaque plaque et conserver le mode avec bagues pour les deux exports. Commencer par l’éprouvette. La bague doit être solidaire de son tenon, sans adhérer au flanc. Une validation physique est nécessaire selon les tolérances de découpe.

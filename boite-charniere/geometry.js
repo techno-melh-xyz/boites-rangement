@@ -26,30 +26,44 @@ const Geo=(()=>{
  function defaults(t){
    return {bushing:true,ring:Math.max(2*t+2,2.5*t),ear:4*t+2,fit:0,slack:.15}
  }
- function limits({t,bushing,fit=0,ring,slack,ear}){
+ // Une charnière intérieure comporte trois lames fixes et deux lames mobiles.
+ // Le centre de l'axe est à l'aplomb du bord arrière, sur le plan de fermeture.
+ function hardware({t,pin=3,slack}){
+   const hole=pin/2+slack,R=hole+.8*t,relief=R+slack+.25;
+   const step=t+.3,span=4*step+t;
+   return {pin,hole,R,relief,step,span,tab:relief+.75*t,tabHeight:1.25*t}
+ }
+ function limits({t,bushing,fit=0,ring,slack,ear,flat=false,internal=false,pin=3}){
    const ceil=v=>Math.ceil(v*100-1e-8)/100;
-   const R=bushing?ear/2:2*t;
+   const hinge=hardware({t,pin,slack});
+   const R=internal?hinge.R:bushing?ear/2:2*t;
    return {
      // Au moins une demi-épaisseur entre l’angle du carré et le bord de la bague.
      ring:[ceil(Math.SQRT2*(t+2*fit)+t),4*t],
      ear:[ceil(Math.max(4*t,ring+2*slack+1.4*t)),6*t],
-     w:[Math.max(40,t*10),360],d:[Math.max(40,t*10+R),300],
+     w:[Math.max(40,internal?2*hinge.span+6*t:t*10),360],d:[Math.max(40,t*10+R),300],
      h:[Math.max(20,t*6.5,R+3.5*t),180],
-     l:[Math.max(12,5*t,R+slack+.45+2.5*t),100]
+     l:[Math.max(12,5*t,internal?hinge.relief+3.8*t:flat?0:R+slack+.45+2.5*t),100]
    }
  }
  function make(o){
-   const {w,t,h,l,burn,play,slack,pitch}=o;
-   const {bushing=false,ring,ear,fit=0}=o;
-   const R=bushing?ear/2:2*t,r=R+slack+.15,D=o.d-R,parts=[],sample=[];
+   const {w,t,l,burn,play,slack,pitch,flat=false,internal=false,ring,ear,fit=0}=o;
+   const bushing=!internal&&!!o.bushing,hinge=hardware(o);
+   const R=internal?hinge.R:bushing?ear/2:2*t,r=R+slack+.15,D=o.d-R,parts=[],sample=[],pins=[];
+   const top=flat?-t/2:0,h=o.h-top;
+   if(internal&&(flat||!Number.isFinite(hinge.pin)||hinge.pin<2||hinge.pin>4))throw Error('Combinaison de charnière incorrecte.');
    const taper=R+t;
    const range=limits(o);
    if(bushing && ( !Number.isFinite(ring) || !Number.isFinite(ear) || !Number.isFinite(fit) ||
        fit<0 || fit>.2 || ring<range.ring[0]-1e-8 || ring>range.ring[1]+1e-8 ||
-       ear<range.ear[0]-1e-8 || ear>range.ear[1]+1e-8 || l<range.l[0]-1e-8 ||
+       ear<range.ear[0]-1e-8 || ear>range.ear[1]+1e-8 || (!flat&&l<range.l[0]-1e-8) ||
        h<range.h[0]-1e-8 ))throw Error('Cotes de charnière incompatibles.');
-   const hole=(bushing?ring/2:Math.SQRT2*t/2)+slack;
-   if(h<6.5*t-1e-8||l<5*t-1e-8||D<10*t-1e-8||w<10*t-1e-8)throw Error('Dimensions insuffisantes pour cette épaisseur.');
+   const hole=internal?hinge.hole:(bushing?ring/2:Math.SQRT2*t/2)+slack;
+   if(internal&&(w<range.w[0]-1e-8||l<range.l[0]-1e-8))throw Error('Espace insuffisant pour les charnières intérieures.');
+   const groups=internal?[w/4,3*w/4].map(x=>x-hinge.span/2):[];
+   const recesses=groups.map(x=>[x-.3,x+hinge.span+.3]);
+   const blades=groups.flatMap(start=>Array.from({length:5},(_,i)=>({x:start+i*hinge.step,lid:i%2===1})));
+   if(o.h<6.5*t-1e-8||(!flat&&l<5*t-1e-8)||D<10*t-1e-8||w<10*t-1e-8)throw Error('Dimensions insuffisantes pour cette épaisseur.');
    // Les intervalles sont communs aux deux faces d’un même assemblage.
    function joints(a,b){
      const n=Math.max(1,Math.floor(((b-a)/(pitch*t)+.25)/2));
@@ -64,52 +78,89 @@ const Geo=(()=>{
      }
      at(to,base)
    }
-   function part(name,p,holes,plane,origin,lid,target=parts){
+   function part(name,p,holes,plane,origin,lid,target=parts,slots=[]){
      p=clean(p);let contour=offset(p,burn);
-     target.push({name,p,holes,plane,origin,lid,contour,box:bounds(contour),
+     target.push({name,p,holes,plane,origin,lid,contour,box:bounds(contour),slots,
+       mortises:slots.map(([x,y,a,b])=>[x+burn,y+burn,a-2*burn,b-2*burn]),
        bores:holes.map(([x,y,r])=>[x,y,r-burn])})
    }
-   for(const lid of [false,true]){
-     const rear=lid?-t/2:t, z0=lid?0:-h,z1=lid?l:0;
+   for(const lid of (flat?[false]:[false,true])){
+     const rear=internal?0:lid?-t/2:t, z0=lid?0:-h,z1=lid?l:top;
      const zx=lid?l-t:-h+t, zOuter=lid?l:-h;
      const a=rear+t,b=D-t, left=t,right=w-t;
      const across=joints(left,right),along=joints(a,b);
-     const frontJ=joints(lid?0:zx,lid?zx:0),backJ=lid?joints(r+.3,zx):joints(zx,-taper);
+     const frontJ=joints(lid?0:zx,lid?zx:top),backJ=internal?frontJ:lid?joints(r+.3,zx):joints(zx,-taper);
      let p=[];
      edge(p,0,left,right,a,-t,across);edge(p,1,a,b,right,t,along);
      edge(p,0,right,left,b,t,across);edge(p,1,b,a,left,-t,along);
      part(lid?'Dessus':'Fond',p,[],'xy',lid?zx:-h,lid);
      for(const back of [false,true]){
        let j=back?backJ:frontJ, gap=slack+.15;
+       const slots=internal&&back?blades.filter(v=>v.lid===lid).map(({x})=>[
+         x-play,(lid?hinge.tab:-hinge.tab-hinge.tabHeight)-play,t+2*play,hinge.tabHeight+2*play
+       ]):[];
        p=[];
-       if(lid&&back){
+       if(lid&&back&&!internal){
          // Tenons d'axe de section carrée, épaulement avec jeu latéral.
          p.push([0,-t/2],[w,-t/2],[w,t/2],[right-gap,t/2],[right-gap,r+.25],[right,r+.25]);
          edge(p,1,r+.25,z1,right,t,j)
        }else{
-         if(lid) p.push([left,0],[right,0]);
+         if(lid) edge(p,0,left,right,0,hinge.relief,back?recesses:[]);
          else edge(p,0,left,right,zOuter,t,across,play);
          edge(p,1,z0,z1,right,t,j)
        }
        if(lid)edge(p,0,right,left,zOuter,-t,across,play);
-       else if(!back&&o.notch)arc(p,w/2,0,Math.min(w*.115,h*.24,15),0,-pi);
-       if(lid&&back){
+       else if(back&&internal)edge(p,0,right,left,0,-hinge.relief,recesses);
+       else if(!back&&o.notch)arc(p,w/2,top,Math.min(w*.115,o.h*.24,15),0,-pi);
+       if(lid&&back&&!internal){
          edge(p,1,z1,r+.25,left,-t,j);
          p.push([left+gap,r+.25],[left+gap,t/2],[0,t/2])
        }else edge(p,1,z1,z0,left,-t,j);
-       part((back?'Dos':'Façade')+(lid?(back?' avec pivots':' du couvercle'):' du socle'),p,[],'xz',back?rear:b,lid)
+       part((back?'Dos':'Façade')+(lid?(back&&!internal?' avec pivots':' du couvercle'):' du socle'),p,[],'xz',back?rear:b,lid,parts,slots)
      }
      p=[];
      if(lid) {
-       p.push([rear,r]);arc(p,0,0,r,pi/2,0);p.push([D,0])
+       if(internal)p.push([rear,0],[D,0]);
+       else{p.push([rear,r]);arc(p,0,0,r,pi/2,0);p.push([D,0])}
      }else edge(p,0,rear,D,-h,t,along,play);
      edge(p,1,z0,z1,D,-t,frontJ,play);
      if(lid){
-       edge(p,0,D,rear,l,-t,along,play);edge(p,1,l,r,rear,t,backJ,play)
+       edge(p,0,D,rear,l,-t,along,play);edge(p,1,l,internal?0:r,rear,t,backJ,play)
      }else{
-       arc(p,0,0,R,0,pi*1.25,50);edge(p,1,-taper,-h,rear,t,backJ,play)
+       if(!internal)arc(p,0,0,R,Math.asin(top/R),pi*1.25,50);
+       edge(p,1,internal?0:-taper,-h,rear,t,backJ,play)
      }
-     for(const x of [0,right])part('Flanc '+(x?'droit':'gauche')+(lid?' du couvercle':' du socle'),p,lid?[]:[[0,0,hole]],'yz',x,lid)
+     for(const x of [0,right])part('Flanc '+(x?'droit':'gauche')+(lid?' du couvercle':' du socle'),p,lid||internal?[]:[[0,0,hole]],'yz',x,lid)
+   }
+   if(flat){
+     // Les tenons font partie du plateau. Les épaulements passent autour des oreilles.
+     const a=t+slack+.15,b=w-a;
+     part('Couvercle plat avec pivots',[[0,-t/2],[w,-t/2],[w,t/2],[b,t/2],
+       [b,r],[w,r],[w,D],[0,D],[0,r],[a,r],[a,t/2],[0,t/2]],[],'xy',top,true)
+   }
+   if(internal){
+     // Les talons des lames s'appuient sur les faces intérieures des deux dos.
+     const {tab:A,tabHeight,span,pin}=hinge,B=A+tabHeight,C=B+.5*t;
+     const reach=Math.max(R,2.4*t);
+     const profile=[[0,-R],[t,-R],[t,-A],[0,-A],[0,-B],[t,-B],[t,-C],[reach,-C],[reach,0]];
+     for(let i=1;i<=16;i++){
+       const a=pi*i/32;
+       profile.push([reach*Math.cos(a),R*Math.sin(a)])
+     }
+     arc(profile,0,0,R,pi/2,1.5*pi,32);
+     for(const {x,lid} of blades){
+       const face=lid?profile.map(([y,z])=>[y,-z]).reverse():profile;
+       part(lid?'Lame du couvercle':'Lame du socle',face,[[0,0,hole]],'yz',x,lid)
+     }
+     // Axes cylindriques du commerce : rendus en 3D uniquement.
+     for(const x of groups){
+       const p=[];arc(p,0,0,pin/2,0,2*pi*47/48,47);
+       pins.push({p,holes:[],plane:'yz',origin:x,lid:false,length:span,hardware:true})
+     }
+     // Un tenon réel, son logement et l'alésage pour le rond choisi.
+     part('Test • lame',profile,[[0,0,hole]],'',0,false,sample);
+     part('Test • mortaise',[[0,0],[4*t,0],[4*t,4*t],[0,4*t]],[],'',0,false,sample,
+       [[1.5*t-play,2*t-tabHeight/2-play,t+2*play,tabHeight+2*play]]);
    }
    // Les bagues sont solidaires des pivots. Leurs faces affleurent les flancs.
    function addRing(name,x,target){
@@ -127,13 +178,15 @@ const Geo=(()=>{
      addRing('Bague droite',w-t,parts)
    }
    // Éprouvette avec le même trou, un pivot, un tenon et sa mortaise.
-   const j=[[-1.5*t,1.5*t]];
-   let q=[[-4*t,-3*t],[4*t,-3*t]];edge(q,1,-3*t,3*t,4*t,-t,j,play);
-   q.push([-4*t,3*t]);part('Test • palier',q,[[-t,0,hole]],'',0,false,sample);
-   q=[[-3*t,-t/2],[-2*t,-t/2],[-2*t,-3*t]];edge(q,1,-3*t,3*t,3*t,t,j);
-   q.push([-2*t,3*t],[-2*t,t/2],[-3*t,t/2]);part('Test • pivot',q,[],'',0,false,sample);
-   if(bushing)addRing('Test • bague',0,sample);
-   return {parts,sample,R,D,hole};
+   if(!internal){
+     const j=[[-1.5*t,1.5*t]];
+     let q=[[-4*t,-3*t],[4*t,-3*t]];edge(q,1,-3*t,3*t,4*t,-t,j,play);
+     q.push([-4*t,3*t]);part('Test • palier',q,[[-t,0,hole]],'',0,false,sample);
+     q=[[-3*t,-t/2],[-2*t,-t/2],[-2*t,-3*t]];edge(q,1,-3*t,3*t,3*t,t,j);
+     q.push([-2*t,3*t],[-2*t,t/2],[-3*t,t/2]);part('Test • pivot',q,[],'',0,false,sample);
+     if(bushing)addRing('Test • bague',0,sample);
+   }
+   return {parts,sample,R,D,hole,pins,height:flat?h+R:h+l,base:h,cap:flat?t/2:l};
  }
  function plan(model,mode,gap){
    switch(mode){
@@ -165,6 +218,9 @@ const Geo=(()=>{
    const {W,H,items}=sheet;let bores='',paths='',numbers='';
    for(const {p,x,y,id} of items){
      for(const [a,b,r] of p.bores)bores+='<circle cx="'+f(a+x)+'" cy="'+f(b+y)+'" r="'+f(r)+'"/>\n';
+     for(const [a,b,w,h] of p.mortises||[]){
+       bores+='<rect x="'+f(x+a)+'" y="'+f(y+b)+'" width="'+f(w)+'" height="'+f(h)+'"/>\n'
+     }
      if(p.square){
        // SVG exact : un cercle extérieur et une ouverture carrée, non polygonisés.
        bores+='<rect id="carre-'+id+'" x="'+f(x-p.cutSide/2)+'" y="'+f(y-p.cutSide/2)+'" width="'+f(p.cutSide)+'" height="'+f(p.cutSide)+'"/>'+"\n";

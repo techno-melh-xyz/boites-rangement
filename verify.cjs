@@ -105,4 +105,118 @@ for(let t of [2,2.01,2.75,3,3.98,4,5,5.75,6])for(let pitch of [1.5,3,6])for(let 
 }
 assert.throws(()=>G.make({...defaultBox,...G.defaults(3),ring:4}));
 assert.throws(()=>G.make({...defaultBox,...G.defaults(3),ear:8}));
+// Intersection d'une section mobile avec une zone matérielle du socle.
+// Une arête en contact à la fermeture est autorisée.
+function intersects(poly,y0,y1,z0,z1){
+ for(const [axis,limit,sign] of [[0,y0,1],[0,y1,-1],[1,z0,1],[1,z1,-1]]){
+   const out=[];
+   for(let i=0;i<poly.length;i++){
+     const a=poly[i],b=poly[(i+1)%poly.length];
+     const u=(a[axis]-limit)*sign-1e-7,v=(b[axis]-limit)*sign-1e-7;
+     if(u>0)out.push(a);
+     if((u>0)!==(v>0))out.push(a.map((x,j)=>x+(b[j]-x)*u/(u-v)));
+   }
+   if(!out.length)return false;
+   poly=out
+ }
+ return Math.abs(G.area(poly))>1e-9
+}
+function checkNew(o){
+ tested++;
+ const m=G.make(o),n=o.internal?20:o.bushing?8:6;
+ const k=o.bushing?3:2;
+ assert.equal(m.parts.length,n);
+ assert.equal(m.sample.length,k);
+ for(const [mode,count] of [['box',n],['both',n+k],['test',k]]){
+   const sheet=G.plan(m,mode,o.space),raw=G.svg(sheet);
+   checkLayout(sheet,o.space);
+   assert.equal((raw.match(/id="piece-/g)||[]).length,count);
+   assert.equal((G.svg(sheet,true).match(/<text /g)||[]).length,count);
+   assert(!/NaN|undefined|Infinity|<text/.test(raw));
+   if(o.internal){
+     const num=mode==='box'?10:mode==='test'?1:11;
+     assert.equal((raw.match(/<rect /g)||[]).length,num);
+     assert.equal((raw.match(/<circle /g)||[]).length,num)
+   }
+ }
+ for(const p of [...m.parts,...m.sample]){
+   for(const poly of [p.p,p.contour]){
+     const flat=poly.flat();
+     assert(G.area(poly)>0&&earcut.deviation(flat,null,2,earcut(flat))<1e-6,p.name)
+   }
+   const loops=[p.p];
+   for(const [y,z,r] of p.holes){
+     const c=[];G.arc(c,y,z,r,0,-2*Math.PI*47/48,47);loops.push(c)
+   }
+   if(p.square)loops.push(p.square);
+   for(const [x,y,w,h] of p.slots||[])loops.push([[x,y],[x,y+h],[x+w,y+h],[x+w,y]]);
+   const indices=[],points=[];
+   for(const loop of loops){if(points.length)indices.push(points.length/2);points.push(...loop.flat())}
+   assert(earcut.deviation(points,indices,2,earcut(points,indices))<1e-6,p.name)
+ }
+ const {t}=o,plate=m.parts[5],eps=1e-7;
+ const same=(a,b)=>assert(Math.abs(a-b)<eps,a+' ≠ '+b);
+ if(o.internal){
+   assert.equal(m.pins.length,2);
+   assert.equal(m.parts[2].slots.length,6);
+   assert.equal(m.parts[7].slots.length,4);
+   same(m.hole,o.pin/2+o.slack);
+   for(const [i,p] of m.parts.slice(10).entries()){
+     const pin=m.pins[Math.floor(i/5)],wall=m.parts[p.lid?7:2];
+     assert.equal(p.lid,i%5%2===1);
+     same(p.origin,pin.origin+(i%5)*(t+.3));
+     same(pin.length,5*t+1.2);
+     const slot=wall.slots.findIndex(([x])=>Math.abs(x+o.play-p.origin)<eps);
+     assert(slot>=0);
+     const [x,y,w,h]=wall.slots[slot];
+     const [a,b,c,d]=wall.mortises[slot];
+     same(w,t+2*o.play);same(c,w-2*o.burn);same(d,h-2*o.burn);
+     same(a,x+o.burn);same(b,y+o.burn);
+     for(const z of [y+o.play,y+h-o.play])assert(p.p.some(([u,v])=>Math.abs(u)<eps&&Math.abs(v-z)<eps));
+     assert(p.p.every(([u,v])=>v<o.l-t&&v>t-o.h));
+     same(p.bores[0][2],m.hole-o.burn)
+   }
+   same(m.sample[1].mortises[0][2],m.parts[2].mortises[0][2])
+ }else{
+   assert.equal(m.pins.length,0);
+   same(plate.origin,-t/2);same(m.height,o.h+t/2+m.R);
+   assert.equal(m.parts.filter(p=>p.square).length,o.bushing?2:0);
+   for(const x of [0,o.w])for(const y of [-t/2,t/2])
+     assert(plate.p.some(([u,v])=>u===x&&v===y));
+   assert(t/Math.sqrt(2)<m.hole);
+   assert(m.parts[3].holes.length===1)
+ }
+ for(let deg=0;deg<=110;deg++){
+   const c=Math.cos(deg*Math.PI/180),s=Math.sin(deg*Math.PI/180);
+   const rotate=([y,z])=>[y*c-z*s,y*s+z*c];
+   if(o.internal){
+     const recess=Math.abs(m.parts[2].p.find(([x,z])=>Math.abs(x-m.pins[0].origin+.3)<eps&&z<0)[1]);
+     const mobile=m.parts[11].p.map(rotate);
+     // Symétrie des lames et des deux dégagements de dos.
+     assert(!intersects(mobile,0,t,-o.h,-recess));
+     assert(!intersects(mobile,0,m.D,-o.h,-o.h+t));
+     assert(!intersects(mobile,m.D-t,m.D,-o.h,0));
+     const cap=[[0,0],[m.D,0],[m.D,o.l],[0,o.l]].map(rotate);
+     assert(!intersects(cap,0,m.D,-o.h,0))
+   }else{
+     const slab=y=>[[y,-t/2],[m.D,-t/2],[m.D,t/2],[y,t/2]].map(rotate);
+     assert(!intersects(slab(-t/2),t,m.D,-m.base,-t/2));
+     const shoulder=plate.p[4][1];
+     assert(shoulder>m.R);
+     assert(!intersects(slab(shoulder),-m.R,m.D,-m.base,-t/2))
+   }
+ }
+}
+for(const t of [2,2.01,2.75,3,3.98,4,5,5.75,6])for(const small of [true,false])for(const extreme of [true,false]){
+ for(const mode of [{flat:true,bushing:false},{flat:true,bushing:true},{internal:true,bushing:false,pin:extreme?4:2}]){
+   const o={...defaultBox,...G.defaults(t),t,...mode,pitch:small?6:1.5,burn:extreme?.2:0,slack:extreme?.6:.05,play:extreme?.2:0,space:small?1:10,notch:small};
+   const bounds=G.limits(o);
+   for(const key of ['w','d','h','l'])o[key]=small?Math.ceil(bounds[key][0]*10-1e-8)/10:bounds[key][1];
+   checkNew(o)
+ }
+}
+checkNew({...defaultBox,internal:true,pin:3,slack:.15});
+checkNew({...sampleBox,flat:true,...G.defaults(4)});
+assert.throws(()=>G.make({...defaultBox,flat:true,internal:true}));
+assert.throws(()=>G.make({...defaultBox,internal:true,pin:6}));
 console.log(tested+' configurations validées pour les trois plans');

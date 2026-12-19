@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boîte à charnière · Fablab des Loges</title>
-<link rel="stylesheet" href="style.css?v=plans1"><link rel="stylesheet" href="../commun/menu.css?v=bagues1"></head>
+<link rel="stylesheet" href="style.css?v=couvercles1"><link rel="stylesheet" href="../commun/menu.css?v=bagues1"></head>
 <body>
 <div id="menu-boites" data-dossier="boite-charniere"></div>
 <script src="../commun/menu.js?v=bagues1"></script>
@@ -11,17 +11,34 @@
 <main>
 <aside>
 <div class="row heading"><h2><i data-icon="tune"></i>Réglages</h2><button class="link" id="reset"><i data-icon="reset"></i>Réinitialiser</button></div>
+<section id="lidOptions">
+<h3 id="lidLabel">Couvercle</h3>
+<div role="group" aria-labelledby="lidLabel" class="modes">
+<button id="rim" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="9" rx="1"/><polyline points="2,17 2,21 22,21 22,17"/></svg>À bords</button>
+<button id="flat" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="10" width="20" height="3" rx="1"/><polyline points="2,16 2,21 22,21 22,16"/></svg>Plat</button>
+</div>
+<div id="hingeLocation">
+<h3 id="placeLabel">Position des charnières</h3>
+<div role="group" aria-labelledby="placeLabel" class="modes">
+<button id="sidePivot" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="1"/><path d="M1 4h5v6H1zM18 4h5v6h-5z"/></svg>Sur les côtés</button>
+<button id="innerPivot" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="1"/><path d="M5 4h4v8H5zM15 4h4v8h-4z"/></svg>À l’intérieur</button>
+</div></div>
+<p class="hint" id="lidInfo" aria-live="polite"></p>
+</section>
 <section><h3>Dimensions extérieures</h3><div id="dims"></div></section>
 <section><h3>Matériau</h3>
 <label class="select"><span id="swatch"></span><select autocomplete="off" id="material" aria-label="Profil de matériau"><option value="wood">Contreplaqué 3 mm</option><option value="wood4">Contreplaqué 4 mm</option><option value="isorel">Isorel 3 mm</option><option value="pmma">PMMA 3 mm</option><option value="manual">Personnalisé</option></select><i data-icon="chevron"></i></label>
 <div id="thick"></div>
 </section>
 <section id="hinge">
-<h3 id="pivotLabel">Type de charnière</h3>
+<div id="sideSettings">
+<h3 id="pivotLabel">Type de pivot</h3>
 <div role="group" aria-labelledby="pivotLabel" class="modes">
 <button id="plain" aria-pressed="false"><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10"/><path d="M-5-5H5V5H-5Z" transform="rotate(26)"/></svg>Pivot simple</button>
 <button id="bushed" aria-pressed="true"><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10"/><circle r="7"/><path d="M-3.5-3.5H3.5V3.5H-3.5Z" transform="rotate(26)"/></svg>Avec bagues</button>
 </div>
+</div>
+<div id="pinFields" hidden></div>
 <p id="pivotInfo" class="hint" aria-live="polite"></p>
 </section>
 <section class="options"><label class="row">Encoche d’ouverture<input autocomplete="off" id="notch" type="checkbox" role="switch" checked></label>
@@ -35,7 +52,7 @@
 <details id="split"><summary>Découper les bagues à part<i data-icon="chevron"></i></summary>
 <p class="hint">Utiliser la même épaisseur de plaque. Les deux exports reprennent la compensation laser indiquée ci-dessous.</p>
 <button class="secondary" id="justRings"><i data-icon="download"></i>2 bagues seules</button>
-<button class="secondary" id="justBox"><i data-icon="download"></i>10 pièces sans les bagues</button>
+<button class="secondary" id="justBox"><i data-icon="download"></i><span id="bodyLabel">10 pièces sans les bagues</span></button>
 </details>
 </div>
 <div id="advancedFields"></div>
@@ -71,10 +88,11 @@
 <p id="info"></p>
 <ol><li><b>Vérifier l’ajustement.</b> Mesurer l’épaisseur réelle de la plaque. Dans « Plan de découpe », choisir « Plan de test seul », puis exporter le SVG. <span id="testGuide"></span> Ajuster les jeux si nécessaire.</li>
 <li><b>Découper à l’échelle 1:1.</b> Utiliser les millimètres et conserver les dimensions du SVG. La compensation est déjà appliquée. Découper les ouvertures intérieures avant les contours extérieurs. Les numéros ci-dessus servent uniquement au repérage.</li>
-<li><b>Assembler le couvercle.</b> Emboîter la façade 7, le dos 8 et les flancs 9 et 10 sur le dessus 6. Les deux petits pivots de la pièce 8 doivent dépasser de chaque côté, sous les arrondis.</li>
-<li id="ringGuide"><b>Poser les bagues 11 et 12.</b> Emboîter chaque bague sur un tenon de la traverse 8, à fleur de son extrémité. Vérifier qu’elle tourne avec lui. Si nécessaire après l’essai à sec, fixer uniquement le carré au tenon. Garder la périphérie libre.</li>
-<li><b>Monter le socle.</b> Placer la façade 2 et le dos 3 sur le fond 1. Engager <span id="pinGuide">les pivots</span> dans les trous des flancs 4 et 5 du socle avant de refermer les côtés.</li>
+<li id="lidStep"></li>
+<li id="ringGuide"></li>
+<li id="baseStep"></li>
+<li id="pinStep" hidden></li>
 <li><b>Faire un essai à sec.</b> Vérifier l’ouverture et le jeu avant collage. Si nécessaire, coller uniquement les assemblages fixes. Laisser les pivots libres. La simulation s’arrête à 110° sans butée mécanique.</li></ol>
 <p>Le profil Contreplaqué propose une compensation de départ à calibrer. Les valeurs d’Isorel et de PMMA reprennent les profils de Photophore. Le rendu des matériaux est indicatif.</p>
-<p><b>Exemple en contreplaqué de 4 mm</b><br>Largeur 79,7 mm, profondeur 60 mm, socle 58,5 mm et couvercle 20 mm.</p><button id="example" class="secondary">Charger cet exemple</button></div></dialog>
-<script src="earcut.js"></script><script src="geometry.js?v=plans1"></script><script src="view.js?v=bagues1"></script><script src="app.js?v=plans1"></script></body></html>
+<p><b>Exemple en contreplaqué de 4 mm</b><br>Largeur 79,7 mm, profondeur 60 mm, socle 58,5 mm et couvercle 20 mm.</p><button id="example" class="secondary">Charger cet exemple à bords et pivots latéraux</button></div></dialog>
+<script src="earcut.js"></script><script src="geometry.js?v=couvercles1"></script><script src="view.js?v=couvercles1"></script><script src="app.js?v=couvercles1"></script></body></html>

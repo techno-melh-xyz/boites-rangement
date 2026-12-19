@@ -12,18 +12,22 @@ function makeViewer(canvas){
  }
  function build(m,o){
    model=m;options=o;
-   meshes=m.parts.map((p,id)=>{
+   meshes=m.parts.concat(m.pins).map((p,id)=>{
      let flat=p.p.slice(),starts=[],loops=[p.p];
      for(let [x,y,r] of p.holes){
        let circ=[];Geo.arc(circ,x,y,r,0,-2*PI*47/48,47);
        if(Geo.area(circ)*Geo.area(p.p)>0)circ.reverse();
        starts.push(flat.length);flat=flat.concat(circ);loops.push(circ)
      }
+     for(let [x,z,w,h] of p.slots||[]){
+       const slot=[[x,z],[x,z+h],[x+w,z+h],[x+w,z]];
+       starts.push(flat.length);flat=flat.concat(slot);loops.push(slot)
+     }
      if(p.square){
        starts.push(flat.length);flat=flat.concat(p.square);loops.push(p.square)
      }
      const idx=earcut(flat.flat(),starts),n=flat.length,verts=[],faces=[];
-     for(let s of [0,o.t])for(let [u,v] of flat){
+     for(let s of [0,p.length??o.t])for(let [u,v] of flat){
        let d=p.origin+s,a=p.plane==='xy'?[u,v,d]:p.plane==='xz'?[u,d,v]:[d,u,v];
        verts.push([...a,u,v])
      }
@@ -72,7 +76,7 @@ function makeViewer(canvas){
    if(state.moving){
      for(let deg=0;deg<=110;deg+=2){
        const c=Math.cos(deg*PI/180),s=Math.sin(deg*PI/180);
-       for(let x of [0,o.w])for(let y of [-o.t/2,model.D])for(let z of [0,o.l]){
+       for(let x of [0,o.w])for(let y of [-model.R,model.D])for(let z of [-model.R,model.cap]){
          let [X,Y]=project(x,y*c-z*s,y*s+z*c);
          minX=Math.min(minX,X);maxX=Math.max(maxX,X);minY=Math.min(minY,Y);maxY=Math.max(maxY,Y);
        }
@@ -93,7 +97,7 @@ function makeViewer(canvas){
        let bx=B[0]-x,by=B[1]-y,fx=F[0]-x,fy=F[1]-y,det=bx*fy-by*fx;
        if(Math.abs(det)<.000001)continue;
        let light=.855+.25*nz+.118*ny-.103*nx;
-       let col=cut?edge:palette;
+       let col=m.p.hardware?[155,166,181]:cut?edge:palette;
        if(m.p.square&&!cut)col=palette.map(value=>value*1.12);
        if(cut)light+=.035;
        let red=light*col[0],green=light*col[1],blue=light*col[2];
@@ -105,10 +109,10 @@ function makeViewer(canvas){
            let z=A[2]+b*(B[2]-A[2])+c*(F[2]-A[2]);if(z<depth[q])continue;
            depth[q]=z;ids[q]=id;
            let u=A[3]+b*(B[3]-A[3])+c*(F[3]-A[3]),v=A[4]+b*(B[4]-A[4])+c*(F[4]-A[4]);
-           let g=o.color==='pmma'?0:grain[((v&511)<<9)+(u&511)]*(cut?.55:1);
+           let g=m.p.hardware||o.color==='pmma'?0:grain[((v&511)<<9)+(u&511)]*(cut?.55:1);
            let f=1;
            if(!cut){
-             let d=m.p.plane==='xy'?Math.min(u/4-8.25*m.id,o.w-u/4+8.25*m.id,v/4-19.5*m.id,model.D-v/4+19.5*m.id):Math.min((v-78*m.id)/4+(m.p.lid?0:o.h), (m.p.lid?o.l:0)-(v-78*m.id)/4);
+             let d=m.p.plane==='xy'?Math.min(u/4-8.25*m.id,o.w-u/4+8.25*m.id,v/4-19.5*m.id,model.D-v/4+19.5*m.id):Math.min((v-78*m.id)/4+(m.p.lid?0:o.h), (m.p.lid?model.cap:0)-(v-78*m.id)/4);
              let inside=(m.id===0&&nz>0)||(m.id===5&&ny*S-nz*C>0)||(m.p.plane==='yz'&&(m.p.origin===0?nx>0:nx<0))||(m.p.plane==='xz'&&(m.p.origin>o.d/2?ny*C*(m.p.lid?1:0)+(m.p.lid?nz*S:ny)<0:(m.p.lid?ny*C+nz*S:ny)>0));
              if(inside)f=.90-.21*Math.max(0,1-Math.max(0,d-o.t)/15)**2;
              f*=.985+.025*(A[5]+b*(B[5]-A[5])+c*(F[5]-A[5]))/o.h
@@ -125,14 +129,15 @@ function makeViewer(canvas){
    ctx.save();ctx.globalCompositeOperation='destination-over';
    if(se>.03){
      ctx.filter='blur('+Math.min(W,H)*.026+'px)';ctx.fillStyle='rgba(47,39,25,.23)';ctx.beginPath();
-     for(const [x,y] of [[0,o.t],[o.w,o.t],[o.w,model.D],[0,model.D]]){
-       let [u,v]=project(x+2,y-2,-o.h);ctx.lineTo(ox+u*scale,oy+v*scale+ratio*4)
+     for(const [x,y] of [[0,o.internal?0:o.t],[o.w,o.internal?0:o.t],[o.w,model.D],[0,model.D]]){
+       let [u,v]=project(x+2,y-2,-model.base);ctx.lineTo(ox+u*scale,oy+v*scale+ratio*4)
      }ctx.closePath();ctx.fill()
    }
    ctx.restore();
    if(state.numbers){
      ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+13*ratio+'px sans-serif';
      for(let m of meshes){
+       if(m.p.hardware)continue;
        let qx=0,qy=0,n=0;
        for(let q=0;q<ids.length;q+=13)if((ids[q]-1>>1)===m.id){qx+=q%W;qy+=Math.floor(q/W);n++}
        if(n<50)continue;

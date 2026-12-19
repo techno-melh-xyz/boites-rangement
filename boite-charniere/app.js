@@ -21,6 +21,7 @@ const viewer=makeViewer($('model'));
 const fields=[
  ['w','Largeur',120,40,360,.1],['d','Profondeur',88,40,300,.1],
  ['h','Hauteur du socle',54,20,180,.1],['l','Hauteur du couvercle',22,12,100,.1],
+ ['pin','Diamètre des axes',3,2,4,.1],
  ['t','Épaisseur',3,2,6,.01],['burn','Compensation laser',.085,0,.2,.001],
  ['play','Jeu des encoches',.05,0,.2,.01],['slack','Jeu radial du pivot',.15,.05,.6,.01],
  ['squarePlay','Jeu du carré par face',0,0,.2,.01],['ring','Ø extérieur de la bague',8,3,24,.01],
@@ -31,8 +32,9 @@ const fmt=(n,d=2)=>n.toLocaleString('fr-FR',{maximumFractionDigits:d});
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 function fill(s){s.style.setProperty('--fill',100*(s.value-s.min)/(s.max-s.min)+'%')}
 let config,model,sheet,frame,settle,animation=0;
-let bushing=true;
-const clearances={simple:.2,bagues:.15};
+let bushing=true,flatLid=false,inside=false;
+const clearances={simple:.2,bagues:.15,internal:.15};
+const pivotKey=()=>inside&&!flatLid?'internal':bushing?'bagues':'simple';
 const state={angle:55,az:34,el:24,zoom:1,panX:0,panY:0,numbers:false,view:'3d',plan:'box'};
 const planNames={box:'Boîte seule',both:'Boîte + test',test:'Test seul'};
 const planOptions=[...$('planMenu').querySelectorAll('[data-plan]')];
@@ -53,9 +55,11 @@ function setField(id,v){
 function rebuild(changed){
  const t=+$('rt').value,slack=+$('rslack').value,fit=+$('rsquarePlay').value;
  const auto=Geo.defaults(t),adjusted=[];
+ const internal=inside&&!flatLid,pin=+$('rpin').value;
+ const mode={flat:flatLid,internal,pin};
  // D’abord la bague, puis l’oreille, puis les dimensions qui en dépendent.
  function constrain(k,initial){
-   const params={t,slack,bushing,fit,ring:+$('rring').value,ear:+$('rear').value};
+   const params={...mode,t,slack,bushing,fit,ring:+$('rring').value,ear:+$('rear').value};
    const [min,max]=Geo.limits(params)[k];
    const input=$(k),slider=$('r'+k),factor=['ring','ear'].includes(k)?100:10;
    const v=initial??+slider.value;
@@ -69,16 +73,26 @@ function rebuild(changed){
  if(adjusted.length)$('notice').textContent='Cotes adaptées à la charnière · '+adjusted.map(k=>fields.find(f=>f[0]===k)[1]+' '+fmt(+$(k).value)+' mm').join(', ');
  if(['t','burn'].includes(changed))$('material').value='manual';
  config=Object.fromEntries(fields.map(([k])=>[k,+$('r'+k).value]));
- config.bushing=bushing;config.fit=fit;
+ Object.assign(config,mode,{bushing:bushing&&!internal,fit});
  config.notch=$('notch').checked;config.color=$('material').value;
  $('swatch').style.backgroundColor=({pmma:'#bcd9e9',isorel:'#b8885b',manual:'#c5cbd6'})[config.color]||'#edc290';
  model=Geo.make(config);
+ $('rim').setAttribute('aria-pressed',!flatLid);
+ $('flat').setAttribute('aria-pressed',flatLid);
+ $('sidePivot').setAttribute('aria-pressed',!inside);
+ $('innerPivot').setAttribute('aria-pressed',inside);
+ $('hingeLocation').hidden=$('l').closest('.field').hidden=flatLid;
+ $('sideSettings').hidden=internal;
+ $('pinFields').hidden=!internal;
+ $('lidInfo').textContent=flatLid?'Plateau de '+fmt(t)+' mm avec pivots intégrés. Les oreilles dépassent du plateau de '+fmt(model.R-t/2)+' mm.':
+   internal?'Deux charnières de cinq lamelles. '+pinDescription()+' à prévoir hors découpe.':'';
+ $('bodyLabel').textContent=(flatLid?6:10)+' pièces sans les bagues';
  $('plain').setAttribute('aria-pressed',!bushing);
  $('bushed').setAttribute('aria-pressed',bushing);
- $('ringSettings').hidden=$('ringGuide').hidden=!bushing;
+ $('ringSettings').hidden=$('ringGuide').hidden=!config.bushing;
  const bore=fmt(2*model.hole,3);
- $('pivotInfo').textContent=(bushing?'Bagues Ø '+fmt(config.ring)+' mm':'Tenons '+fmt(t)+' × '+fmt(t)+' mm')+' · Logements Ø '+bore+' mm';
- if(bushing){
+ $('pivotInfo').textContent=internal?'Perçages Ø '+bore+' mm · Saillie arrière '+fmt(model.R,3)+' mm':(bushing?'Bagues Ø '+fmt(config.ring)+' mm':'Tenons '+fmt(t)+' × '+fmt(t)+' mm')+' · Logements Ø '+bore+' mm';
+ if(config.bushing){
    const a=t/2+fit,r=config.ring/2;
    const diagram=$('crossSection').querySelector('svg');
    const radius=model.R+.3;
@@ -90,7 +104,10 @@ function rebuild(changed){
  updatePlan();
  draw(!!changed)
 }
-function boxSize(){return [config.w,config.d,config.h+config.l].map(x=>fmt(x)).join(' × ')+' mm'}
+function pinDescription(){
+ return '2 axes Ø '+fmt(config.pin)+' mm, longueur '+fmt(model.pins[0].length)+' mm chacun'
+}
+function boxSize(){return [config.w,config.d,model.height].map(x=>fmt(x)).join(' × ')+' mm'}
 function updatePlan(){
  sheet=Geo.plan(model,state.plan,config.space);
  $('sheet').innerHTML=Geo.svg(sheet,state.numbers);
@@ -106,7 +123,7 @@ function updateInfo(){
  $('exportLabel').innerHTML=flat||state.plan==='box'?'Exporter <span>le </span>SVG':'SVG · '+planNames[state.plan];
 }
 for(const [id,title,v,min,max,step] of fields){
- let target=['w','d','h','l'].includes(id)?'dims':id==='t'?'thick':id==='slack'?'pivotFields':['squarePlay','ring','ear'].includes(id)?'ringFields':'advancedFields';
+ let target=['w','d','h','l'].includes(id)?'dims':id==='pin'?'pinFields':id==='t'?'thick':id==='slack'?'pivotFields':['squarePlay','ring','ear'].includes(id)?'ringFields':'advancedFields';
  let unit=id==='pitch'?'× ép.':'mm';
  let block=document.createElement('div');block.className='field';
  block.innerHTML='<div class="row"><label for="'+id+'">'+title+'</label><div class="value"><input autocomplete="off" id="'+id+'" type="number" step="'+step+'" min="'+min+'" max="'+max+'" value="'+v+'" inputmode="decimal" required><span>'+unit+'</span></div></div><input autocomplete="off" id="r'+id+'" type="range" aria-label="'+title+'" min="'+min+'" max="'+max+'" value="'+v+'" step="'+step+'">';
@@ -124,16 +141,20 @@ for(const [id,title,v,min,max,step] of fields){
  };
  input.oninput=()=>input.setCustomValidity('')
 }
-function choosePivot(value){
- if(bushing===value)return;
- clearances[bushing?'bagues':'simple']=+$('rslack').value;
- bushing=value;
- setField('slack',clearances[bushing?'bagues':'simple']);
+function chooseMode({flat=flatLid,inner=inside,rings=bushing}){
+ const previous=pivotKey();
+ clearances[previous]=+$('rslack').value;
+ flatLid=flat;inside=inner;bushing=rings;
+ setField('slack',clearances[pivotKey()]);
  $('notice').textContent='';
- rebuild()
+ rebuild();fit()
 }
-$('plain').onclick=()=>choosePivot(false);
-$('bushed').onclick=()=>choosePivot(true);
+$('rim').onclick=()=>chooseMode({flat:false});
+$('flat').onclick=()=>chooseMode({flat:true});
+$('sidePivot').onclick=()=>chooseMode({inner:false});
+$('innerPivot').onclick=()=>chooseMode({inner:true});
+$('plain').onclick=()=>chooseMode({rings:false});
+$('bushed').onclick=()=>chooseMode({rings:true});
 $('material').onchange=()=>{
  let key=$('material').value;
  if(key!=='manual'){setField('t',key==='wood4'?4:3);setField('burn',key==='pmma'?.075:.085)}
@@ -223,7 +244,7 @@ stage.onkeydown=e=>{
  if(e.key==='+'||e.key==='=')zoom(1.2);if(e.key==='-')zoom(1/1.2)
 };
 $('reset').onclick=()=>{
- stopMotion();state.plan='box';bushing=true;clearances.simple=.2;clearances.bagues=.15;setField('t',3);setField('squarePlay',0);setField('slack',.15);rebuild('profile');fields.forEach(([k,,v])=>setField(k,v));
+ stopMotion();state.plan='box';bushing=true;flatLid=inside=false;clearances.simple=.2;clearances.internal=clearances.bagues=.15;setField('t',3);setField('squarePlay',0);setField('slack',.15);rebuild('profile');fields.forEach(([k,,v])=>setField(k,v));
  $('material').value='wood';$('notch').checked=true;$('numbers').checked=state.numbers=false;
  $('notice').textContent='';setAngle(55);rebuild();view('3d')
 };
@@ -231,9 +252,10 @@ function download(selection=state.plan){
  const split=selection==='rings'||selection==='body';
  const doc=split?Geo.layout(model.parts.filter(p=>selection==='rings'?p.square:!p.square),config.space):sheet;
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Geo.svg(doc)],{type:'image/svg+xml;charset=utf-8'}));
- const name=selection==='test'?'Essai-pivot':'Boite-charniere-'+config.w+'x'+config.d+'x'+ +(config.h+config.l).toFixed(2);
+ const name=selection==='test'?'Essai-pivot':'Boite-charniere-'+config.w+'x'+config.d+'x'+ +model.height.toFixed(3);
  const variant=selection==='rings'?'bagues-seules':selection==='body'?'corps-sans-bagues':bushing?'avec-bagues':'simple';
- a.download=name+'-'+config.t+'mm-'+variant+(selection==='both'?'-avec-test':'')+'.svg';
+ const type=config.internal?'interieures-axe-'+config.pin+'mm':(config.flat?'plat-':'')+variant;
+ a.download=name+'-'+config.t+'mm-'+type+(selection==='both'?'-avec-test':'')+'.svg';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 $('justRings').onclick=()=>download('rings');
@@ -241,13 +263,28 @@ $('justBox').onclick=()=>download('body');
 $('export').onclick=()=>download();
 $('help').onclick=()=>{
  stopMotion();$('diagram').innerHTML=Geo.svg(Geo.plan(model,'box',config.space),true).replaceAll('id="','id="guide-');
- $('info').textContent='Encombrement fermé, charnière comprise · ' +boxSize()+'. Diamètre nominal des paliers · '+fmt(model.hole*2,3)+' mm. Les hauteurs se mesurent depuis la ligne de fermeture.';
- $('testGuide').textContent=bushing?'Découper les trois pièces de l’éprouvette. Tester le carré sur le tenon, puis faire tourner la bague dans le logement.':'Découper les deux pièces de l’éprouvette et faire tourner le tenon dans le logement.';
- $('pinGuide').textContent=bushing?'les deux bagues montées sur leurs tenons':'les pivots';
+ const {flat,internal}=config;
+ const rings=flat?'7 et 8':'11 et 12';
+ $('info').textContent='Encombrement fermé, charnières comprises · '+boxSize()+'. Perçages Ø '+fmt(model.hole*2,3)+' mm. '+
+   (internal?pinDescription()+' à fournir séparément. Les articulations dépassent de '+fmt(model.R,3)+' mm à l’arrière.':
+    flat?'Le plateau a l’épaisseur de la plaque. La hauteur du socle est mesurée sous le plateau.':'Les hauteurs se mesurent depuis la ligne de fermeture.');
+ $('testGuide').textContent=internal?'Emboîter le tenon de la lame dans la mortaise du test et vérifier la rotation sur un axe de Ø '+fmt(config.pin)+' mm.':
+   bushing?'Découper les trois pièces de l’éprouvette. Tester le carré sur le tenon, puis faire tourner la bague dans le logement.':'Découper les deux pièces de l’éprouvette et faire tourner le tenon dans le logement.';
+ $('pinStep').hidden=!internal;
+ if(internal){
+   $('lidStep').innerHTML='<b>Préparer les deux charnières.</b> Enfiler les lames 11 à 15 sur un axe, puis 16 à 20 sur l’autre. Pour chaque groupe, alterner socle, couvercle, socle, couvercle, socle. Les trois lames du socle pointent vers le bas et les deux autres vers le haut.';
+   $('baseStep').innerHTML='<b>Relier les deux dos avant de monter les flancs.</b> Poser les dos 3 et 8 à plat, faces intérieures vers le haut, découpes face à face. Laisser de la place sous les arrondis. Insérer les tenons de chaque groupe depuis l’intérieur, trois dans le dos 3 et deux dans le dos 8. Vérifier l’alignement et la rotation à sec.';
+   $('pinStep').innerHTML='<b>Assembler la boîte.</b> Emboîter le fond 1, la façade 2 et les flancs 4 et 5 sur le dos 3. Monter le dessus 6, la façade 7 et les flancs 9 et 10 avec le dos 8. Après essai, coller les tenons dans leurs mortaises et immobiliser chaque axe sur une seule lame extérieure du socle. Garder les lames mobiles libres.';
+ }else{
+   $('lidStep').innerHTML=flat?'<b>Préparer le plateau 6.</b> Orienter les deux petits tenons vers l’arrière, au-dessus du dos 3.':
+     '<b>Assembler le couvercle.</b> Emboîter la façade 7, le dos 8 et les flancs 9 et 10 sur le dessus 6. Les pivots de la pièce 8 doivent dépasser de chaque côté, sous les arrondis.';
+   $('ringGuide').innerHTML='<b>Poser les bagues '+rings+'.</b> Emboîter chaque bague à fleur du tenon '+(flat?'du plateau 6':'de la traverse 8')+'. Elle doit tourner avec lui. Si nécessaire après essai, coller uniquement le carré au tenon. Garder la périphérie libre.';
+   $('baseStep').innerHTML='<b>Monter le socle.</b> Placer la façade 2 et le dos 3 sur le fond 1. Engager '+(bushing?'les deux bagues montées sur leurs tenons':'les pivots')+' dans les trous des flancs 4 et 5 avant de refermer les côtés.';
+ }
  $('guide').showModal()
 };
 $('example').onclick=()=>{
- const mode=bushing;$('guide').close();$('reset').click();choosePivot(mode);$('material').value='wood4';setField('t',4);rebuild('profile');
+ const mode=bushing;$('guide').close();$('reset').click();chooseMode({rings:mode});$('material').value='wood4';setField('t',4);rebuild('profile');
  for(const [k,v] of Object.entries({w:79.7,d:60,h:58.5,l:20}))setField(k,v);
  rebuild();view('3d')
 };
@@ -255,11 +292,18 @@ $('close').onclick=()=>$('guide').close();
 $('guide').onclick=e=>{if(e.target===$('guide')&&e.clientX<$('guide').getBoundingClientRect().left)$('guide').close()};
 new ResizeObserver(()=>draw()).observe(stage);
 fill($('angle'));rebuild();view('3d');
+// Liens directs vers les variantes. Le bouton Réinitialiser conserve sa fonction.
+const preset=new URLSearchParams(location.search);
+if(preset.get('couvercle')==='plat'){
+ chooseMode({flat:true,rings:preset.get('pivot')!=='simple'})
+}else if(preset.get('charnieres')==='interieures'){
+ chooseMode({inner:true});setAngle(90,false);view('3d')
+}
 
 // L’historique peut restaurer les champs sans déclencher « change ».
 // Conserver les cotes, le type de pivot et l’angle ensemble lors d’un retour du portail.
 function rememberBox(){
- const box={...config,plan:state.plan,numbers:state.numbers,angle:state.angle,clearances:{...clearances}};
+ const box={...config,inside,rings:bushing,plan:state.plan,numbers:state.numbers,angle:state.angle,clearances:{...clearances}};
  try{history.replaceState({...history.state,box},'')}catch{}
 }
 document.getElementById('menu-boites').addEventListener('click',event=>{
@@ -272,12 +316,13 @@ window.addEventListener('pageshow',event=>{
  setTimeout(()=>{
    stopMotion();
    state.plan=planOptions.some(b=>b.dataset.plan===box.plan)?box.plan:'box';
-   bushing=box.bushing;Object.assign(clearances,box.clearances);
+   flatLid=!!box.flat;inside=!!box.inside;bushing=box.rings??box.bushing;
+   Object.assign(clearances,box.clearances);setField('pin',box.pin??3);
    for(const k of ['t','slack','squarePlay'])setField(k,box[k]);
    rebuild('profile');
    setField('ring',box.ring);rebuild();
    setField('ear',box.ear);rebuild();
-   for(const [k] of fields)setField(k,box[k]);
+   for(const [k] of fields)if(box[k]!=null)setField(k,box[k]);
    $('material').value=box.color;$('notch').checked=box.notch;
    $('numbers').checked=state.numbers=box.numbers;
    $('notice').textContent='';setAngle(box.angle);rebuild();view('3d')
