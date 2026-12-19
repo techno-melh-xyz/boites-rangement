@@ -44,7 +44,17 @@ summary{gap:10px;font-weight:600;list-style:none}summary::-webkit-details-marker
 #viewport{position:relative;min-width:0;min-height:0;background:radial-gradient(circle,#cbd4e4 0.8px,transparent 1px) center/21px 21px,#f5f7fb;isolation:isolate;overflow:hidden}
 #toolbar{position:absolute;top:24px;display:flex;width:100%;justify-content:center;z-index:2;pointer-events:none}
 nav,.tools,.motion,#planInfo{background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);border-radius:12px;pointer-events:auto}
-nav{padding:5px;gap:3px}nav button{font-weight:500;color:#53617a;padding:8px 15px;gap:7px}nav button:last-child span{margin-left:-3px}
+nav{padding:5px;gap:3px}nav button{font-weight:500;color:#53617a;padding:8px 15px;gap:7px}#planButton span{margin-left:-3px}
+#exportLabel{font-weight:inherit}
+#plans{position:relative}
+#planButton i:last-child svg{width:15px;height:15px}
+#planButton[aria-expanded=true] i:last-child{transform:rotate(180deg)}
+#planMenu{position:absolute;top:calc(100% + 10px);right:-5px;width:min(284px,calc(100vw - 32px));padding:5px;border:1px solid var(--line);border-radius:12px;background:white;box-shadow:0 6px 24px #21386021}
+#planMenu button{width:100%;padding:11px 12px;justify-content:space-between;text-align:left;gap:6px}
+#planMenu button[aria-checked=true]{background:#e8efff;color:#174fcd;font-weight:650}
+#planMenu button[aria-checked=true]::after{content:'';flex:none;width:6px;height:11px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 3px 0}
+#planMenu button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+@media(max-width:355px){#planButton i:first-child{display:none}#toolbar nav button{padding-inline:5px}}
 nav button.selected{background:#e8efff;color:#174fcd;font-weight:650}
 .tools{position:absolute;right:23px;top:46%;transform:translateY(-50%);padding:4px;display:grid;gap:3px}
 .tools button{padding:9px;color:#42536b}.tools button:hover{color:var(--blue)}

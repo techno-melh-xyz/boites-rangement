@@ -33,7 +33,9 @@ function fill(s){s.style.setProperty('--fill',100*(s.value-s.min)/(s.max-s.min)+
 let config,model,sheet,frame,settle,animation=0;
 let bushing=true;
 const clearances={simple:.2,bagues:.15};
-const state={angle:55,az:34,el:24,zoom:1,panX:0,panY:0,numbers:false,view:'3d'};
+const state={angle:55,az:34,el:24,zoom:1,panX:0,panY:0,numbers:false,view:'3d',plan:'box'};
+const planNames={box:'Boîte seule',both:'Boîte + test',test:'Test seul'};
+const planOptions=[...$('planMenu').querySelectorAll('[data-plan]')];
 const views={'3d':[34,24],front:[0,0],side:[90,0],top:[0,90]};
 function draw(quick=false){
  cancelAnimationFrame(frame);
@@ -70,11 +72,10 @@ function rebuild(changed){
  config.bushing=bushing;config.fit=fit;
  config.notch=$('notch').checked;config.color=$('material').value;
  $('swatch').style.backgroundColor=({pmma:'#bcd9e9',isorel:'#b8885b',manual:'#c5cbd6'})[config.color]||'#edc290';
- model=Geo.make(config);sheet=Geo.layout(model.parts,config.space);
+ model=Geo.make(config);
  $('plain').setAttribute('aria-pressed',!bushing);
  $('bushed').setAttribute('aria-pressed',bushing);
  $('ringSettings').hidden=$('ringGuide').hidden=!bushing;
- $('count').lastChild.textContent=model.parts.length+' pièces';
  const bore=fmt(2*model.hole,3);
  $('pivotInfo').textContent=(bushing?'Bagues Ø '+fmt(config.ring)+' mm':'Tenons '+fmt(t)+' × '+fmt(t)+' mm')+' · Logements Ø '+bore+' mm';
  if(bushing){
@@ -86,10 +87,23 @@ function rebuild(changed){
    $('ringInfo').innerHTML='Carré de '+fmt(2*a)+' mm<br>Bague Ø '+fmt(2*r)+' mm<br>Logement Ø '+bore+' mm';
  }
  viewer.build(model,config);
- $('sheet').innerHTML=Geo.svg(sheet,state.numbers);
- $('size').textContent=[config.w,config.d,config.h+config.l].map(x=>fmt(x)).join(' × ')+' mm';
- $('planInfo').textContent='Plan de découpe · '+fmt(sheet.W)+' × '+fmt(sheet.H)+' mm';
+ updatePlan();
  draw(!!changed)
+}
+function boxSize(){return [config.w,config.d,config.h+config.l].map(x=>fmt(x)).join(' × ')+' mm'}
+function updatePlan(){
+ sheet=Geo.plan(model,state.plan,config.space);
+ $('sheet').innerHTML=Geo.svg(sheet,state.numbers);
+ for(const option of planOptions)option.setAttribute('aria-checked',option.dataset.plan===state.plan);
+ $('planInfo').textContent=planNames[state.plan]+(state.plan==='both'?' · Test sur les pièces '+(model.parts.length+1)+' à '+sheet.items.length:'');
+ $('export').title='Exporter le SVG · '+planNames[state.plan];
+ updateInfo()
+}
+function updateInfo(){
+ const flat=state.view==='plan';
+ $('count').lastChild.textContent=(flat?sheet.items.length:model.parts.length)+' pièces';
+ $('size').textContent=flat?fmt(sheet.W)+' × '+fmt(sheet.H)+' mm':boxSize();
+ $('exportLabel').innerHTML=flat||state.plan==='box'?'Exporter <span>le </span>SVG':'SVG · '+planNames[state.plan];
 }
 for(const [id,title,v,min,max,step] of fields){
  let target=['w','d','h','l'].includes(id)?'dims':id==='t'?'thick':id==='slack'?'pivotFields':['squarePlay','ring','ear'].includes(id)?'ringFields':'advancedFields';
@@ -135,9 +149,39 @@ function view(mode){
  $('model').hidden=flat;
  $('planInfo').hidden=$('sheet').hidden=!flat;$('motion').hidden=flat;
  $('tip').lastChild.textContent=flat?'Glisser pour déplacer · Molette pour zoomer':'Glisser pour pivoter · Molette pour zoomer';
- mark();fit()
+ $('planButton').classList.toggle('selected',flat);
+ $('stage').setAttribute('aria-label',flat?'Plan de découpe · '+planNames[state.plan]:'Boîte en 3D. Utilisez les flèches pour pivoter et les touches plus et moins pour zoomer.');
+ updateInfo();mark();fit()
 }
 document.querySelectorAll('#toolbar [data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
+const planButton=$('planButton'),planMenu=$('planMenu');
+function toggleMenu(open){
+ planMenu.hidden=!open;
+ planButton.setAttribute('aria-expanded',open);
+ if(open)planOptions.find(b=>b.dataset.plan===state.plan).focus();
+}
+planButton.onclick=()=>toggleMenu(planMenu.hidden);
+for(const option of planOptions)option.onclick=()=>{
+ state.plan=option.dataset.plan;
+ toggleMenu(false);planButton.focus();
+ updatePlan();view('plan')
+};
+$('plans').onkeydown=e=>{
+ if(e.key==='Escape'&&!planMenu.hidden){
+   e.stopPropagation();toggleMenu(false);planButton.focus();return
+ }
+ if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+ e.preventDefault();
+ const i=planOptions.indexOf(document.activeElement),n=planOptions.length;
+ if(planMenu.hidden)toggleMenu(true);
+ const next=e.key==='Home'?0:e.key==='End'?n-1:e.key==='ArrowDown'?(i+1)%n:(i<=0?n-1:i-1);
+ planOptions[next].focus()
+};
+function closeOutside(e){
+ if(!planMenu.hidden&&!$('plans').contains(e.target))toggleMenu(false)
+}
+document.addEventListener('pointerdown',closeOutside);
+document.addEventListener('focusin',closeOutside);
 function zoom(f){state.zoom=clamp(state.zoom*f,.35,6);draw(true)}
 $('plus').onclick=()=>zoom(1.2);$('minus').onclick=()=>zoom(1/1.2);$('fit').onclick=()=>{state.moving=!!animation;fit()};
 function big(){let enabled=document.body.classList.toggle('big');$('full').firstChild.innerHTML=icon(enabled?'shrink':'expand');$('full').title=enabled?'Réduire la vue':'Agrandir la vue';$('full').setAttribute('aria-label',$('full').title);draw()}
@@ -179,23 +223,25 @@ stage.onkeydown=e=>{
  if(e.key==='+'||e.key==='=')zoom(1.2);if(e.key==='-')zoom(1/1.2)
 };
 $('reset').onclick=()=>{
- stopMotion();bushing=true;clearances.simple=.2;clearances.bagues=.15;setField('t',3);setField('squarePlay',0);setField('slack',.15);rebuild('profile');fields.forEach(([k,,v])=>setField(k,v));
+ stopMotion();state.plan='box';bushing=true;clearances.simple=.2;clearances.bagues=.15;setField('t',3);setField('squarePlay',0);setField('slack',.15);rebuild('profile');fields.forEach(([k,,v])=>setField(k,v));
  $('material').value='wood';$('notch').checked=true;$('numbers').checked=state.numbers=false;
  $('notice').textContent='';setAngle(55);rebuild();view('3d')
 };
-function download(test,selection='all'){
- const parts=selection==='rings'?model.parts.filter(p=>p.square):selection==='body'?model.parts.filter(p=>!p.square):test?model.sample:model.parts;
- const doc=parts===model.parts?sheet:Geo.layout(parts,config.space);
+function download(selection=state.plan){
+ const split=selection==='rings'||selection==='body';
+ const doc=split?Geo.layout(model.parts.filter(p=>selection==='rings'?p.square:!p.square),config.space):sheet;
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Geo.svg(doc)],{type:'image/svg+xml;charset=utf-8'}));
- a.download=(test?'Essai-pivot':'Boite-charniere-'+config.w+'x'+config.d+'x'+ +(config.h+config.l).toFixed(2))+'-'+config.t+'mm-'+(selection==='rings'?'bagues-seules':selection==='body'?'corps-sans-bagues':bushing?'avec-bagues':'simple')+'.svg';
+ const name=selection==='test'?'Essai-pivot':'Boite-charniere-'+config.w+'x'+config.d+'x'+ +(config.h+config.l).toFixed(2);
+ const variant=selection==='rings'?'bagues-seules':selection==='body'?'corps-sans-bagues':bushing?'avec-bagues':'simple';
+ a.download=name+'-'+config.t+'mm-'+variant+(selection==='both'?'-avec-test':'')+'.svg';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
-$('justRings').onclick=()=>download(false,'rings');
-$('justBox').onclick=()=>download(false,'body');
-$('export').onclick=()=>download(false);$('test').onclick=$('test2').onclick=()=>download(true);
+$('justRings').onclick=()=>download('rings');
+$('justBox').onclick=()=>download('body');
+$('export').onclick=()=>download();
 $('help').onclick=()=>{
- stopMotion();$('diagram').innerHTML=Geo.svg(sheet,true).replaceAll('id="','id="guide-');
- $('info').textContent='Encombrement fermé, charnière comprise · '+$('size').textContent+'. Diamètre nominal des paliers · '+fmt(model.hole*2,3)+' mm. Les hauteurs se mesurent depuis la ligne de fermeture.';
+ stopMotion();$('diagram').innerHTML=Geo.svg(Geo.plan(model,'box',config.space),true).replaceAll('id="','id="guide-');
+ $('info').textContent='Encombrement fermé, charnière comprise · ' +boxSize()+'. Diamètre nominal des paliers · '+fmt(model.hole*2,3)+' mm. Les hauteurs se mesurent depuis la ligne de fermeture.';
  $('testGuide').textContent=bushing?'Découper les trois pièces de l’éprouvette. Tester le carré sur le tenon, puis faire tourner la bague dans le logement.':'Découper les deux pièces de l’éprouvette et faire tourner le tenon dans le logement.';
  $('pinGuide').textContent=bushing?'les deux bagues montées sur leurs tenons':'les pivots';
  $('guide').showModal()
@@ -213,7 +259,7 @@ fill($('angle'));rebuild();view('3d');
 // L’historique peut restaurer les champs sans déclencher « change ».
 // Conserver les cotes, le type de pivot et l’angle ensemble lors d’un retour du portail.
 function rememberBox(){
- const box={...config,numbers:state.numbers,angle:state.angle,clearances:{...clearances}};
+ const box={...config,plan:state.plan,numbers:state.numbers,angle:state.angle,clearances:{...clearances}};
  try{history.replaceState({...history.state,box},'')}catch{}
 }
 document.getElementById('menu-boites').addEventListener('click',event=>{
@@ -225,6 +271,7 @@ window.addEventListener('pageshow',event=>{
  if(!box)return;
  setTimeout(()=>{
    stopMotion();
+   state.plan=planOptions.some(b=>b.dataset.plan===box.plan)?box.plan:'box';
    bushing=box.bushing;Object.assign(clearances,box.clearances);
    for(const k of ['t','slack','squarePlay'])setField(k,box[k]);
    rebuild('profile');

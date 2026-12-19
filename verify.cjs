@@ -4,13 +4,32 @@ const earcut=vm.runInNewContext(fs.readFileSync('boite-charniere/earcut.js','utf
 const defaultBox={w:120,d:88,h:54,l:22,t:3,play:.05,slack:.2,burn:.085,pitch:3,space:3,notch:true};
 const sampleBox={...defaultBox,w:79.7,d:60,h:58.5,l:20,t:4};
 let tested=0;
+function checkLayout(s,space){
+ const gap=space-1e-6;
+ let boxes=s.items.map(({x,y,p})=>[x+p.box.a,y+p.box.b,p.box.w,p.box.h]);
+ for(const [i,[x,y,w,h]] of boxes.entries()){
+   assert(x>0&&y>0&&x+w<s.W&&y+h<s.H);
+   for(const [u,v,a,b] of boxes.slice(0,i))assert(x+w+gap<=u||y+h+gap<=v||u+a+gap<=x||v+b+gap<=y)
+ }
+}
 function check(o){
  tested++;
- const m=G.make(o),s=G.layout(m.parts,o.space),raw=G.svg(s);
+ const m=G.make(o),s=G.plan(m,'box',o.space),raw=G.svg(s);
  const count=o.bushing?2:0;
  assert.equal(m.parts.length,10+count);
  assert.equal(m.sample.length,o.bushing?3:2);
- const coupon=G.svg(G.layout(m.sample,o.space));
+ const test=G.plan(m,'test',o.space),coupon=G.svg(test);
+ const both=G.plan(m,'both',o.space);
+ for(const [sheet,parts] of [[s,m.parts],[test,m.sample],[both,[...m.parts,...m.sample]]]){
+   const svg=G.svg(sheet);
+   assert.equal(sheet.items.length,parts.length);
+   assert.equal(new Set(sheet.items.map(item=>item.id)).size,parts.length);
+   assert.equal((svg.match(/id="piece-/g)||[]).length,parts.length);
+   assert.equal((G.svg(sheet,true).match(/<text /g)||[]).length,parts.length);
+   assert(!/NaN|undefined|Infinity|<text/.test(svg));
+   for(const {p,id} of sheet.items)assert.equal(p,parts[id-1]);
+   checkLayout(sheet,o.space)
+ }
  assert.equal((coupon.match(/<rect /g)||[]).length,count/2);
  assert.equal((coupon.match(/<circle /g)||[]).length,1+count/2);
  assert.equal((raw.match(/<rect /g)||[]).length,count);
@@ -45,11 +64,6 @@ function check(o){
      }
    }
    for(let [x,y,r] of p.bores)assert(Math.abs(r+o.burn-m.hole)<1e-6)
- }
- let boxes=s.items.map(({x,y,p})=>[x+p.box.a,y+p.box.b,p.box.w,p.box.h]);
- for(const [i,[x,y,w,h]] of boxes.entries()){
-   assert(x>0&&y>0&&x+w<s.W&&y+h<s.H);
-   for(const [u,v,a,b] of boxes.slice(0,i))assert(x+w<u||y+h<v||u+a<x||v+b<y)
  }
  // Rotation du flanc autour de l'axe du palier et passage contre la traverse.
  for(let deg=0;deg<=110;deg++){
@@ -91,4 +105,4 @@ for(let t of [2,2.01,2.75,3,3.98,4,5,5.75,6])for(let pitch of [1.5,3,6])for(let 
 }
 assert.throws(()=>G.make({...defaultBox,...G.defaults(3),ring:4}));
 assert.throws(()=>G.make({...defaultBox,...G.defaults(3),ear:8}));
-console.log(tested+' configurations validées');
+console.log(tested+' configurations validées pour les trois plans');

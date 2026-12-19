@@ -135,6 +135,14 @@ const Geo=(()=>{
    if(bushing)addRing('Test • bague',0,sample);
    return {parts,sample,R,D,hole};
  }
+ function plan(model,mode,gap){
+   switch(mode){
+     case 'box':return layout(model.parts,gap);
+     case 'both':return layout([...model.parts,...model.sample],gap);
+     case 'test':return layout(model.sample,gap);
+     default:throw new Error('Plan de découpe inconnu');
+   }
+ }
  function layout(parts,gap=3){
    // Plusieurs largeurs candidates, sans rotation pour conserver le fil du bois.
    let sorted=parts.slice().sort((a,b)=>b.box.h-a.box.h),best;
@@ -166,6 +174,6 @@ const Geo=(()=>{
    }
    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+f(W)+'mm" height="'+f(H)+'mm" viewBox="0 0 '+f(W)+' '+f(H)+'">\n<g fill="none" stroke="#ff0000" stroke-width="0.1"><g id="perçages">'+bores+'</g>\n<g id="contours">'+paths+'</g></g>'+(labels?'<g fill="#2556a5" font-size="5" text-anchor="middle" dominant-baseline="central">'+numbers+'</g>':'')+'</svg>'
  }
- return {make,layout,svg,area,bounds,arc,defaults,limits};
+ return {make,plan,layout,svg,area,bounds,arc,defaults,limits};
 })();
 if(typeof module!=='undefined')module.exports=Geo;

@@ -46,4 +46,6 @@ Le réglage par défaut **Avec bagues** ajoute deux bagues aux dix pièces du co
 
 Les valeurs du tableau sont les dimensions physiques visées avant ajout de la compensation aux tracés. Le jeu radial par défaut vaut 0,15 mm avec bague et 0,20 mm en pivot simple. Le jeu du carré s’ajoute à chaque face. Les diamètres sont recalculés lors d’un changement d’épaisseur. Le générateur adapte les valeurs minimales à la place nécessaire pour le pivot et la liaison du couvercle.
 
+Le menu **Plan de découpe** affiche la boîte seule (par défaut), la boîte et le test sur une même plaque, ou le test seul. **Exporter le SVG** reprend le plan sélectionné, même après un retour à la vue 3D. Le plan combiné conserve les numéros de la boîte et attribue les derniers numéros aux pièces du test. Le guide de montage montre toujours la boîte seule.
+
 Les réglages avancés proposent un export séparé des bagues et des dix autres pièces. Pour une découpe séparée, utiliser la même épaisseur, vérifier la compensation de chaque plaque et conserver le mode avec bagues pour les deux exports. Commencer par l’éprouvette. La bague doit être solidaire de son tenon, sans adhérer au flanc. Une validation physique est nécessaire selon les tolérances de découpe.
