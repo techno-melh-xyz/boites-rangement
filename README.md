@@ -33,6 +33,14 @@ L’application conserve les profils locaux Isorel, PMMA et contreplaqué. Le gu
 
 Lancer `node verify.cjs` pour les contrôles géométriques. La triangulation utilise Mapbox Earcut 2.2.4, licence ISC incluse. Conception originale inspirée du [coffret articulé FlexCut3D](https://www.flexcut3d.com/store/box-hinge-6a5175f7) et des profils de [Photophore](https://github.com/techno-melh-xyz/photophore).
 
+### Dépassement des tenons pour le ponçage
+
+Dans **Réglages avancés**, le curseur **Dépassement des tenons** ajoute de 0 à 1 mm par extrémité, par pas de 0,01 mm. La valeur par défaut de 0 mm conserve les plans précédents. Avec une plaque de 3 mm et un dépassement de 0,25 mm, un doigt traversant de 3 mm mesure 3,25 mm avant ponçage. Une pièce avec des tenons sur deux bords opposés gagne 0,50 mm au total.
+
+La surépaisseur s’applique aux doigts complémentaires du fond, des parois et du couvercle, aux pivots latéraux et aux deux tenons de chaque lamelle intérieure. Les épaulements, mortaises, perçages, axes, bagues et jeux conservent leurs cotes. La compensation du trait intervient ensuite, indépendamment du dépassement.
+
+Les trois plans SVG et l’éprouvette incluent la surépaisseur. Le bouton **Voir avant ponçage** ferme le couvercle à 0° pour afficher les tenons bruts. L’ouverture et les dimensions de la boîte correspondent au montage après ponçage. Tester sur une chute, emboîter les pièces à sec et poncer à fleur avant la rotation. Pour les charnières intérieures, araser les tenons avant de poser les vis. Pour les pivots à bague, aligner la bague sur le flanc et poncer uniquement le bout du tenon.
+
 ## Charnière et navigation
 
 En haut à gauche, le logo et « Retour aux applications » ouvrent le [portail MELH](https://applications.techno-melh.xyz/). « Toutes les boîtes » revient au catalogue. Ces deux liens restent accessibles indépendamment du menu géré dans Moodle.

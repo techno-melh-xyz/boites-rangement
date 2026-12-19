@@ -257,4 +257,67 @@ for(const screw of [0,1.1,2.5,NaN])assert.throws(()=>G.make({...defaultBox,inter
 checkNew({...sampleBox,flat:true,...G.defaults(4)});
 assert.throws(()=>G.make({...defaultBox,flat:true,internal:true}));
 assert.throws(()=>G.make({...defaultBox,internal:true,pin:6}));
+// Le dépassement ne déplace ni les assemblages ni les cadres de référence.
+function checkOverhang(o){
+ const stock=o.overhang,nominal=G.make({...o,overhang:0}),raw=G.make(o);
+ const near=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' ≠ '+b);
+ const extent=(p,axis)=>p.p.map(v=>v[axis]);
+ const range=(p,axis,lo,hi)=>{near(Math.min(...extent(p,axis)),lo);near(Math.max(...extent(p,axis)),hi)};
+ const {w,t}=o;
+ tested++;
+ for(const k of ['R','D','hole','height','base','cap','pins'])assert.deepEqual(raw[k],nominal[k]);
+ for(const k of ['parts','sample'])for(const [i,p] of raw[k].entries()){
+   const ref=nominal[k][i];
+   for(const key of ['origin','holes','bores','slots','mortises','square','cutSide','plane','lid'])assert.deepEqual(p[key],ref[key]);
+   if(p.square||(o.internal&&k==='sample'&&i===1))assert.deepEqual(p,ref);
+   else assert(G.area(p.p)>G.area(ref.p),p.name);
+   for(const poly of [p.p,p.contour]){
+     const flat=poly.flat();
+     assert(flat.every(Number.isFinite));
+     assert(earcut.deviation(flat,null,2,earcut(flat))<1e-6,p.name)
+   }
+ }
+ for(const i of [0,1,2,5,...o.flat?[]:[6,7]])range(raw.parts[i],0,-stock,w+stock);
+ for(const i of [0,...o.flat?[]:[5]]){
+   const ref=G.bounds(nominal.parts[i].p);
+   range(raw.parts[i],1,ref.b-stock,ref.b+ref.h+stock)
+ }
+ for(const i of [3,4,...o.flat?[]:[8,9]]){
+   const p=raw.parts[i],ref=nominal.parts[i];
+   near(Math.max(...extent(p,0)),raw.D+stock);
+   if(p.lid)near(Math.max(...extent(p,1)),o.l+stock);
+   else near(Math.min(...extent(p,1)),-raw.base-stock);
+   // Les fonds d'encoche en façade et les intervalles sont conservés.
+   for(const [j,[y,z]] of ref.p.entries())if(Math.abs(y-raw.D+t)<1e-7){
+     near(p.p[j][0],y);near(p.p[j][1],z)
+   }
+ }
+ if(o.internal){
+   for(const blade of [...raw.parts.slice(10),raw.sample[0]]){
+     const tips=blade.p.filter(([u])=>Math.abs(u+stock)<1e-7);
+     assert.equal(tips.length,4);
+     for(const [,v] of tips)assert(blade.p.some(([u,z])=>Math.abs(u-t)<1e-7&&Math.abs(z-v)<1e-7))
+   }
+ }else{
+   const pivot=raw.parts[o.flat?5:7];
+   for(const x of [-stock,w+stock])for(const z of [-t/2,t/2])
+     assert(pivot.p.some(([u,v])=>Math.abs(u-x)<1e-7&&v===z));
+   range(raw.sample[1],0,-3*t-stock,4*t+stock);
+   near(Math.max(...extent(raw.sample[0],0)),4*t+stock)
+ }
+ for(const mode of ['box','test','both']){
+   const sheet=G.plan(raw,mode,o.space),svg=G.svg(sheet);
+   checkLayout(sheet,o.space);
+   assert(!/NaN|undefined|Infinity|<text/.test(svg));
+   assert.notEqual(svg,G.svg(G.plan(nominal,mode,o.space)))
+ }
+}
+for(const t of [2,3,4,6])for(const overhang of [.01,.25,.5,1]){
+ for(const mode of [{},{...G.defaults(t)},{flat:true},{flat:true,...G.defaults(t)},{internal:true,pin:3}]){
+   const o={...defaultBox,...mode,t,overhang,burn:overhang===.01?.2:.085,play:.2};
+   for(const key of ['h','l','d','w'])o[key]=Math.ceil(G.limits(o)[key][0]*10-1e-8)/10;
+   checkOverhang(o)
+ }
+}
+for(const overhang of [-.01,1.01,NaN,Infinity])assert.throws(()=>G.make({...defaultBox,overhang}),RangeError);
 console.log(tested+' configurations validées pour les trois plans');

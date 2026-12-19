@@ -55,8 +55,14 @@ const Geo=(()=>{
      l:[Math.max(12,5*t,internal?hinge.minHeight:flat?0:R+slack+.45+2.5*t),100]
    }
  }
+ const maxOverhang=1;
  function make(o){
    const {w,t,l,burn,play,slack,pitch,flat=false,internal=false,ring,ear,fit=0}=o;
+   const {overhang=0}=o;
+   if(!Number.isFinite(overhang)||overhang<0||overhang>maxOverhang)throw RangeError('Dépassement des tenons hors limites.');
+   // La surlongueur est ajoutée à chaque extrémité, avant compensation du trait.
+   // Les intervalles, les épaulements et les perçages gardent leurs cotes finies.
+   const finger=t+overhang;
    const bushing=!internal&&!!o.bushing,hinge=hardware(o);
    const R=internal?hinge.R:bushing?ear/2:2*t,r=R+slack+.15,D=o.d-R,parts=[],sample=[],pins=[];
    const top=flat?-t/2:0,h=o.h-top;
@@ -104,14 +110,15 @@ const Geo=(()=>{
        bores:holes.map(([x,y,r])=>[x,y,r-burn])})
    }
    for(const lid of (flat?[false]:[false,true])){
-     const rear=internal?0:lid?-t/2:t, z0=lid?0:-h,z1=lid?l:top;
-     const zx=lid?l-t:-h+t, zOuter=lid?l:-h;
+     const rear=internal?0:lid?-t/2:t, z0=lid?0:-h-overhang,z1=lid?l+overhang:top;
+     const rearFace=rear-overhang,frontFace=D+overhang;
+     const zx=lid?l-t:-h+t, zOuter=lid?z1:z0;
      const a=rear+t,b=D-t, left=t,right=w-t;
      const across=joints(left,right),along=joints(a,b);
      const frontJ=joints(lid?0:zx,lid?zx:top),backJ=internal?frontJ:lid?joints(r+.3,zx):joints(zx,-taper);
      let p=[];
-     edge(p,0,left,right,a,-t,across);edge(p,1,a,b,right,t,along);
-     edge(p,0,right,left,b,t,across);edge(p,1,b,a,left,-t,along);
+     edge(p,0,left,right,a,-finger,across);edge(p,1,a,b,right,finger,along);
+     edge(p,0,right,left,b,finger,across);edge(p,1,b,a,left,-finger,along);
      part(lid?'Dessus':'Fond',p,[],'xy',lid?zx:-h,lid);
      for(const back of [false,true]){
        let j=back?backJ:frontJ, gap=slack+.15;
@@ -120,48 +127,49 @@ const Geo=(()=>{
        p=[];
        if(lid&&back&&!internal){
          // Tenons d'axe de section carrée, épaulement avec jeu latéral.
-         p.push([0,-t/2],[w,-t/2],[w,t/2],[right-gap,t/2],[right-gap,r+.25],[right,r+.25]);
-         edge(p,1,r+.25,z1,right,t,j)
+         p.push([-overhang,-t/2],[w+overhang,-t/2],[w+overhang,t/2],[right-gap,t/2],[right-gap,r+.25],[right,r+.25]);
+         edge(p,1,r+.25,z1,right,finger,j)
        }else{
          if(lid) edge(p,0,left,right,0,hinge.relief,back?recesses:[]);
-         else edge(p,0,left,right,zOuter,t,across,play);
-         edge(p,1,z0,z1,right,t,j)
+         else edge(p,0,left,right,zOuter,finger,across,play);
+         edge(p,1,z0,z1,right,finger,j)
        }
-       if(lid)edge(p,0,right,left,zOuter,-t,across,play);
+       if(lid)edge(p,0,right,left,zOuter,-finger,across,play);
        else if(back&&internal)edge(p,0,right,left,0,-hinge.relief,recesses);
        else if(!back&&o.notch)arc(p,w/2,top,Math.min(w*.115,o.h*.24,15),0,-pi);
        if(lid&&back&&!internal){
-         edge(p,1,z1,r+.25,left,-t,j);
-         p.push([left+gap,r+.25],[left+gap,t/2],[0,t/2])
-       }else edge(p,1,z1,z0,left,-t,j);
+         edge(p,1,z1,r+.25,left,-finger,j);
+         p.push([left+gap,r+.25],[left+gap,t/2],[-overhang,t/2])
+       }else edge(p,1,z1,z0,left,-finger,j);
        part((back?'Dos':'Façade')+(lid?(back&&!internal?' avec pivots':' du couvercle'):' du socle'),p,holes,'xz',back?rear:b,lid,parts,slots)
      }
      p=[];
      if(lid) {
-       if(internal)p.push([rear,0],[D,0]);
-       else{p.push([rear,r]);arc(p,0,0,r,pi/2,0);p.push([D,0])}
-     }else edge(p,0,rear,D,-h,t,along,play);
-     edge(p,1,z0,z1,D,-t,frontJ,play);
+       if(internal)p.push([rearFace,0],[frontFace,0]);
+       else{p.push([rearFace,r]);arc(p,0,0,r,pi/2,0);p.push([frontFace,0])}
+     }else edge(p,0,rearFace,frontFace,z0,finger,along,play);
+     // Côté complémentaire : pousser le chant extérieur, garder le fond de chaque encoche.
+     edge(p,1,z0,z1,frontFace,-finger,frontJ,play);
      if(lid){
-       edge(p,0,D,rear,l,-t,along,play);edge(p,1,l,internal?0:r,rear,t,backJ,play)
+       edge(p,0,frontFace,rearFace,z1,-finger,along,play);edge(p,1,z1,internal?0:r,rearFace,finger,backJ,play)
      }else{
        if(!internal)arc(p,0,0,R,Math.asin(top/R),pi*1.25,50);
-       edge(p,1,internal?0:-taper,-h,rear,t,backJ,play)
+       edge(p,1,internal?0:-taper,z0,rearFace,finger,backJ,play)
      }
      for(const x of [0,right])part('Flanc '+(x?'droit':'gauche')+(lid?' du couvercle':' du socle'),p,lid||internal?[]:[[0,0,hole]],'yz',x,lid)
    }
    if(flat){
      // Les tenons font partie du plateau. Les épaulements passent autour des oreilles.
      const a=t+slack+.15,b=w-a;
-     part('Couvercle plat avec pivots',[[0,-t/2],[w,-t/2],[w,t/2],[b,t/2],
-       [b,r],[w,r],[w,D],[0,D],[0,r],[a,r],[a,t/2],[0,t/2]],[],'xy',top,true)
+     part('Couvercle plat avec pivots',[[-overhang,-t/2],[w+overhang,-t/2],[w+overhang,t/2],[b,t/2],
+       [b,r],[w,r],[w,D],[0,D],[0,r],[a,r],[a,t/2],[-overhang,t/2]],[],'xy',top,true)
    }
    if(internal){
      // Les talons des lames s'appuient sur les faces intérieures des deux dos.
      const {tabs,tabHeight,span,pin,end}=hinge;
      const reach=3*t,tip=end+.35*t;
      const profile=[[0,-R],[t,-R]];
-     for(const z of tabs)profile.push([t,-z],[0,-z],[0,-z-tabHeight],[t,-z-tabHeight]);
+     for(const z of tabs)profile.push([t,-z],[-overhang,-z],[-overhang,-z-tabHeight],[t,-z-tabHeight]);
      // L'épaulement repose sur le dos entre les deux tenons.
      profile.push([t,-tip],[reach,-tip],[reach,0]);
      for(let i=1;i<=16;i++){
@@ -202,10 +210,10 @@ const Geo=(()=>{
    // Éprouvette avec le même trou, un pivot, un tenon et sa mortaise.
    if(!internal){
      const j=[[-1.5*t,1.5*t]];
-     let q=[[-4*t,-3*t],[4*t,-3*t]];edge(q,1,-3*t,3*t,4*t,-t,j,play);
+     let q=[[-4*t,-3*t],[4*t+overhang,-3*t]];edge(q,1,-3*t,3*t,4*t+overhang,-finger,j,play);
      q.push([-4*t,3*t]);part('Test • palier',q,[[-t,0,hole]],'',0,false,sample);
-     q=[[-3*t,-t/2],[-2*t,-t/2],[-2*t,-3*t]];edge(q,1,-3*t,3*t,3*t,t,j);
-     q.push([-2*t,3*t],[-2*t,t/2],[-3*t,t/2]);part('Test • pivot',q,[],'',0,false,sample);
+     q=[[-3*t-overhang,-t/2],[-2*t,-t/2],[-2*t,-3*t]];edge(q,1,-3*t,3*t,3*t,finger,j);
+     q.push([-2*t,3*t],[-2*t,t/2],[-3*t-overhang,t/2]);part('Test • pivot',q,[],'',0,false,sample);
      if(bushing)addRing('Test • bague',0,sample);
    }
    return {parts,sample,R,D,hole,pins,height:flat?h+R:h+l,base:h,cap:flat?t/2:l};
@@ -252,6 +260,6 @@ const Geo=(()=>{
    }
    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+f(W)+'mm" height="'+f(H)+'mm" viewBox="0 0 '+f(W)+' '+f(H)+'">\n<g fill="none" stroke="#ff0000" stroke-width="0.1"><g id="perçages">'+bores+'</g>\n<g id="contours">'+paths+'</g></g>'+(labels?'<g fill="#2556a5" font-size="5" text-anchor="middle" dominant-baseline="central">'+numbers+'</g>':'')+'</svg>'
  }
- return {make,plan,layout,svg,area,bounds,arc,defaults,limits};
+ return {make,plan,layout,svg,area,bounds,arc,defaults,limits,maxOverhang};
 })();
 if(typeof module!=='undefined')module.exports=Geo;

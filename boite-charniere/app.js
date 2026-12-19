@@ -24,6 +24,7 @@ const fields=[
  ['pin','Diamètre des axes',3,2,4,.1],
  ['screw','Ø de passage des vis',2.2,1.2,3.2,.1],
  ['t','Épaisseur',3,2,6,.01],['burn','Compensation laser',.085,0,.2,.001],
+ ['overhang','Dépassement des tenons',0,0,Geo.maxOverhang,.01],
  ['play','Jeu des encoches',.05,0,.2,.01],['slack','Jeu radial du pivot',.15,.05,.6,.01],
  ['squarePlay','Jeu du carré par face',0,0,.2,.01],['ring','Ø extérieur de la bague',8,3,24,.01],
  ['ear','Ø extérieur de l’oreille',14,8,36,.01],
@@ -32,7 +33,7 @@ const fields=[
 const fmt=(n,d=2)=>n.toLocaleString('fr-FR',{maximumFractionDigits:d});
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 function fill(s){s.style.setProperty('--fill',100*(s.value-s.min)/(s.max-s.min)+'%')}
-let config,model,sheet,frame,settle,animation=0;
+let config,model,finished,displayed,sheet,frame,settle,animation=0;
 let bushing=true,flatLid=false,inside=false;
 const clearances={simple:.2,bagues:.15,internal:.15};
 const pivotKey=()=>inside&&!flatLid?'internal':bushing?'bagues':'simple';
@@ -45,7 +46,17 @@ function draw(quick=false){
  frame=requestAnimationFrame(()=>{
    if(state.view==='plan'){
      $('sheet').style.transform='translate('+state.panX+'px,'+state.panY+'px) scale('+state.zoom+')'
-   }else viewer.draw(state,quick);
+   }else{
+     // Les tenons bruts sont visibles à la fermeture. Le mouvement se fait après arasage.
+     const raw=config.overhang>0&&state.angle===0&&!animation;
+     const next=raw?model:finished;
+     if(displayed!==next){
+       viewer.build(next,config);
+       displayed=next
+     }
+     $('rawLabel').hidden=!raw;
+     viewer.draw(state,quick)
+   }
  });
  clearTimeout(settle);if(quick)settle=setTimeout(()=>draw(),140)
 }
@@ -102,7 +113,11 @@ function rebuild(changed){
    diagram.innerHTML='<g stroke="#784b2d" stroke-width=".08"><circle r="'+model.R+'" fill="#eac494"/><circle r="'+model.hole+'" fill="white"/><circle r="'+r+'" fill="#fff1d2"/><g transform="rotate(-25)"><rect x="'+(-a)+'" y="'+(-a)+'" width="'+(2*a)+'" height="'+(2*a)+'" fill="white"/><rect x="'+(-t/2)+'" y="'+(-t/2)+'" width="'+t+'" height="'+t+'" fill="#945a33"/></g></g>';
    $('ringInfo').innerHTML='Carré de '+fmt(2*a)+' mm<br>Bague Ø '+fmt(2*r)+' mm<br>Logement Ø '+bore+' mm';
  }
- viewer.build(model,config);
+ finished=config.overhang?Geo.make({...config,overhang:0}):model;
+ $('sandingPreview').hidden=!config.overhang;
+ $('sandingHint').textContent=config.overhang?
+   'Le SVG ajoute '+fmt(config.overhang)+' mm par extrémité, charnières comprises. À 0°, la vue montre les tenons bruts. Les dimensions et le mouvement correspondent à la boîte poncée.':
+   'Surépaisseur à poncer sur chaque tenon, charnières comprises. À 0 mm, les tenons affleurent.';
  updatePlan();
  draw(!!changed)
 }
@@ -114,18 +129,18 @@ function updatePlan(){
  sheet=Geo.plan(model,state.plan,config.space);
  $('sheet').innerHTML=Geo.svg(sheet,state.numbers);
  for(const option of planOptions)option.setAttribute('aria-checked',option.dataset.plan===state.plan);
- $('planInfo').textContent=planNames[state.plan]+(state.plan==='both'?' · Test sur les pièces '+(model.parts.length+1)+' à '+sheet.items.length:'');
+ $('planInfo').textContent=planNames[state.plan]+(config.overhang?' · Tenons +'+fmt(config.overhang)+' mm':'')+(state.plan==='both'?' · Test sur les pièces '+(model.parts.length+1)+' à '+sheet.items.length:'');
  $('export').title='Exporter le SVG · '+planNames[state.plan];
  updateInfo()
 }
 function updateInfo(){
  const flat=state.view==='plan';
  $('count').lastChild.textContent=(flat?sheet.items.length:model.parts.length)+' pièces';
- $('size').textContent=flat?fmt(sheet.W)+' × '+fmt(sheet.H)+' mm':boxSize();
+ $('size').textContent=flat?fmt(sheet.W)+' × '+fmt(sheet.H)+' mm':boxSize()+(config.overhang?' (fini)':'');
  $('exportLabel').innerHTML=flat||state.plan==='box'?'Exporter <span>le </span>SVG':'SVG · '+planNames[state.plan];
 }
 for(const [id,title,v,min,max,step] of fields){
- let target=['w','d','h','l'].includes(id)?'dims':['pin','screw'].includes(id)?'pinFields':id==='t'?'thick':id==='slack'?'pivotFields':['squarePlay','ring','ear'].includes(id)?'ringFields':'advancedFields';
+ let target=['w','d','h','l'].includes(id)?'dims':id==='overhang'?'sandingFields':['pin','screw'].includes(id)?'pinFields':id==='t'?'thick':id==='slack'?'pivotFields':['squarePlay','ring','ear'].includes(id)?'ringFields':'advancedFields';
  let unit=id==='pitch'?'× ép.':'mm';
  let block=document.createElement('div');block.className='field';
  block.innerHTML='<div class="row"><label for="'+id+'">'+title+'</label><div class="value"><input autocomplete="off" id="'+id+'" type="number" step="'+step+'" min="'+min+'" max="'+max+'" value="'+v+'" inputmode="decimal" required><span>'+unit+'</span></div></div><input autocomplete="off" id="r'+id+'" type="range" aria-label="'+title+'" min="'+min+'" max="'+max+'" value="'+v+'" step="'+step+'">';
@@ -184,6 +199,11 @@ function view(mode){
  $('stage').setAttribute('aria-label',flat?'Plan de découpe · '+planNames[state.plan]:'Boîte en 3D. Utilisez les flèches pour pivoter et les touches plus et moins pour zoomer.');
  updateInfo();mark();fit()
 }
+$('sandingPreview').onclick=()=>{
+ stopMotion();setAngle(0,false);
+ if(state.view==='plan')view('3d');
+ state.moving=false;draw()
+};
 $('fixView').onclick=()=>view(state.view==='back'?'3d':'back');
 document.querySelectorAll('#toolbar [data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
 const planButton=$('planButton'),planMenu=$('planMenu');
@@ -266,7 +286,8 @@ function download(selection=state.plan){
  const name=selection==='test'?'Essai-pivot':'Boite-charniere-'+config.w+'x'+config.d+'x'+ +model.height.toFixed(3);
  const variant=selection==='rings'?'bagues-seules':selection==='body'?'corps-sans-bagues':bushing?'avec-bagues':'simple';
  const type=config.internal?'interieures-axe-'+config.pin+'mm-passage-'+config.screw+'mm':(config.flat?'plat-':'')+variant;
- a.download=name+'-'+config.t+'mm-'+type+(selection==='both'?'-avec-test':'')+'.svg';
+ const stock=config.overhang&&selection!=='rings'?'-tenons-plus-'+config.overhang+'mm':'';
+ a.download=name+'-'+config.t+'mm-'+type+stock+(selection==='both'?'-avec-test':'')+'.svg';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 $('justRings').onclick=()=>download('rings');
@@ -279,6 +300,9 @@ $('help').onclick=()=>{
  $('info').textContent='Encombrement fermé, charnières comprises · '+boxSize()+'. Alésages des pivots Ø '+fmt(model.hole*2,3)+' mm. '+
    (internal?pinDescription()+' et 10 vis à fournir. Passages de vis Ø '+fmt(config.screw)+' mm. Les articulations dépassent de '+fmt(model.R,3)+' mm à l’arrière.':
     flat?'Le plateau a l’épaisseur de la plaque. La hauteur du socle est mesurée sous le plateau.':'Les hauteurs se mesurent depuis la ligne de fermeture.');
+ $('sandingStep').hidden=!config.overhang;
+ $('sandingStep').innerHTML='<b>Prévoir le ponçage.</b> Le plan inclut '+fmt(config.overhang)+' mm à poncer sur chaque extrémité. Les dimensions indiquées sont celles de la boîte finie. Après emboîtement à sec, poncer à fleur sans entamer les parois. '+
+   (internal?'Araser les deux tenons de chaque lamelle avant de poser les vis.':'Araser aussi les extrémités des pivots en conservant leur section carrée.')+' Vérifier la rotation après ponçage.';
  $('testGuide').textContent=internal?'Emboîter les deux tenons dans la plaque de test et essayer une vis entre les deux. Vérifier la tenue sans fendre la lame et tester la rotation sur un axe de Ø '+fmt(config.pin)+' mm.':
    bushing?'Découper les trois pièces de l’éprouvette. Tester le carré sur le tenon, puis faire tourner la bague dans le logement.':'Découper les deux pièces de l’éprouvette et faire tourner le tenon dans le logement.';
  $('screwStep').hidden=$('pinStep').hidden=!internal;
@@ -290,7 +314,7 @@ $('help').onclick=()=>{
  }else{
    $('lidStep').innerHTML=flat?'<b>Préparer le plateau 6.</b> Orienter les deux petits tenons vers l’arrière, au-dessus du dos 3.':
      '<b>Assembler le couvercle.</b> Emboîter la façade 7, le dos 8 et les flancs 9 et 10 sur le dessus 6. Les pivots de la pièce 8 doivent dépasser de chaque côté, sous les arrondis.';
-   $('ringGuide').innerHTML='<b>Poser les bagues '+rings+'.</b> Emboîter chaque bague à fleur du tenon '+(flat?'du plateau 6':'de la traverse 8')+'. Elle doit tourner avec lui. Si nécessaire après essai, coller uniquement le carré au tenon. Garder la périphérie libre.';
+   $('ringGuide').innerHTML='<b>Poser les bagues '+rings+'.</b> Emboîter chaque bague '+(config.overhang?'à fleur du flanc en laissant dépasser le tenon ':'à fleur du tenon ')+(flat?'du plateau 6':'de la traverse 8')+'. Elle doit tourner avec lui. Si nécessaire après essai, coller uniquement le carré au tenon. Garder la périphérie libre.';
    $('baseStep').innerHTML='<b>Monter le socle.</b> Placer la façade 2 et le dos 3 sur le fond 1. Engager '+(bushing?'les deux bagues montées sur leurs tenons':'les pivots')+' dans les trous des flancs 4 et 5 avant de refermer les côtés.';
  }
  $('guide').showModal()

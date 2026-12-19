@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boîte à charnière · Fablab des Loges</title>
-<link rel="stylesheet" href="style.css?v=couvercles1"><link rel="stylesheet" href="../commun/menu.css?v=bagues1"></head>
+<link rel="stylesheet" href="style.css?v=poncage1"><link rel="stylesheet" href="../commun/menu.css?v=bagues1"></head>
 <body>
 <div id="menu-boites" data-dossier="boite-charniere"></div>
 <script src="../commun/menu.js?v=bagues1"></script>
@@ -45,6 +45,9 @@
 <section class="options"><label class="row">Encoche d’ouverture<input autocomplete="off" id="notch" type="checkbox" role="switch" checked></label>
 <label class="row">Numéros des pièces<input autocomplete="off" id="numbers" type="checkbox" role="switch"></label></section>
 <details id="advanced"><summary><i data-icon="settings"></i>Réglages avancés<i data-icon="chevron"></i></summary>
+<div id="sandingFields"></div>
+<p class="hint" id="sandingHint">Surépaisseur à poncer sur chaque tenon, charnières comprises. À 0 mm, les tenons affleurent.</p>
+<button id="sandingPreview" class="link" hidden>Voir avant ponçage</button>
 <div id="pivotFields"></div>
 <div id="ringSettings">
 <div id="ringFields"></div>
@@ -78,7 +81,7 @@
 <div class="tools"><button id="fit" title="Recentrer" aria-label="Recentrer"><i data-icon="fit"></i></button><button id="plus" title="Zoom avant" aria-label="Zoom avant"><i data-icon="plus"></i></button><button id="minus" title="Zoom arrière" aria-label="Zoom arrière"><i data-icon="minus"></i></button><button id="full" title="Agrandir la vue" aria-label="Agrandir la vue"><i data-icon="expand"></i></button></div>
 <div class="motion" id="motion">
 <button id="animateLid" title="Animer le couvercle" aria-label="Animer le couvercle"><i data-icon="play"></i></button>
-<div><div class="row"><label for="angle">Ouverture du couvercle</label><output id="deg">55°</output></div><input autocomplete="off" id="angle" type="range" min="0" max="110" step="1" value="55"></div>
+<div><div class="row"><label for="angle">Ouverture du couvercle</label><small id="rawLabel" hidden>Avant ponçage</small><output id="deg">55°</output></div><input autocomplete="off" id="angle" type="range" min="0" max="110" step="1" value="55"></div>
 </div>
 <div id="planInfo" role="status" hidden></div>
 <footer><span id="count"><i data-icon="layers"></i>10 pièces</span><span id="size"></span><span id="tip"><i data-icon="mouse"></i>Glisser pour pivoter · Molette pour zoomer</span></footer>
@@ -89,6 +92,7 @@
 <p id="info"></p>
 <ol><li><b>Vérifier l’ajustement.</b> Mesurer l’épaisseur réelle de la plaque. Dans « Plan de découpe », choisir « Plan de test seul », puis exporter le SVG. <span id="testGuide"></span> Ajuster les jeux si nécessaire.</li>
 <li><b>Découper à l’échelle 1:1.</b> Utiliser les millimètres et conserver les dimensions du SVG. La compensation est déjà appliquée. Découper les ouvertures intérieures avant les contours extérieurs. Les numéros ci-dessus servent uniquement au repérage.</li>
+<li id="sandingStep" hidden></li>
 <li id="lidStep"></li>
 <li id="ringGuide"></li>
 <li id="baseStep"></li>
@@ -97,4 +101,4 @@
 <li><b>Faire un essai à sec.</b> Vérifier l’ouverture et le jeu avant collage. Si nécessaire, coller uniquement les assemblages fixes. Laisser les pivots libres. La simulation s’arrête à 110° sans butée mécanique.</li></ol>
 <p>Le profil Contreplaqué propose une compensation de départ à calibrer. Les valeurs d’Isorel et de PMMA reprennent les profils de Photophore. Le rendu des matériaux est indicatif.</p>
 <p><b>Exemple en contreplaqué de 4 mm</b><br>Largeur 79,7 mm, profondeur 60 mm, socle 58,5 mm et couvercle 20 mm.</p><button id="example" class="secondary">Charger cet exemple à bords et pivots latéraux</button></div></dialog>
-<script src="earcut.js"></script><script src="geometry.js?v=vis1"></script><script src="view.js?v=couvercles1"></script><script src="app.js?v=vis1"></script></body></html>
+<script src="earcut.js"></script><script src="geometry.js?v=poncage1"></script><script src="view.js?v=couvercles1"></script><script src="app.js?v=poncage1"></script></body></html>

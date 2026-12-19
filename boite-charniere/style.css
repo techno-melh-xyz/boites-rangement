@@ -94,7 +94,12 @@ header h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .modes svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55}
 .modes path{fill:currentColor;stroke:none}
 #pivotInfo{margin:8px 0 0;font-size:.84rem}
-#pivotFields,#advancedFields{margin-top:19px}
+#pivotFields,#advancedFields,#sandingFields{margin-top:19px}
+#sandingHint{margin:8px 0 2px}
+#sandingPreview{color:var(--blue);padding-left:0}
+#rawLabel{color:#8e4216;font-size:.81rem}
+.motion .row{gap:4px;flex-wrap:wrap}
+@media(max-width:405px){footer{padding:0 6px;gap:7px}#size{padding-left:7px}}
 #ringFields{margin-top:15px}
 #crossSection{display:flex;align-items:center;gap:12px;padding:10px;background:#f1f5fb;border-radius:10px;margin-top:12px}
 #crossSection svg{width:78px;height:78px;flex:none}
