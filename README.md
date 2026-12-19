@@ -32,3 +32,18 @@ Vérifier le lien une fois le dossier publié. Saisir dans Moodle le nom du doss
 L’application conserve les profils locaux Isorel, PMMA et contreplaqué. Le guide de montage contient un exemple en 4 mm. Les SVG correspondants sont dans `boite-charniere/exemples/`. Tester le jeu avec une éprouvette avant fabrication. La compensation du trait est déjà appliquée dans les SVG. Les repères ne sont pas gravés.
 
 Lancer `node verify.cjs` pour les contrôles géométriques. La triangulation utilise Mapbox Earcut 2.2.4, licence ISC incluse. Conception originale inspirée du [coffret articulé FlexCut3D](https://www.flexcut3d.com/store/box-hinge-6a5175f7) et des profils de [Photophore](https://github.com/techno-melh-xyz/photophore).
+
+## Charnière et navigation
+
+En haut à gauche, le logo et « Retour aux applications » ouvrent le [portail MELH](https://applications.techno-melh.xyz/). « Toutes les boîtes » revient au catalogue. Ces deux liens restent accessibles indépendamment du menu géré dans Moodle.
+
+Le réglage par défaut **Avec bagues** ajoute deux bagues aux dix pièces du coffret. Leur carré intérieur s’emboîte sur chaque tenon de la traverse 8 et leur diamètre extérieur tourne dans les flancs du socle. En **Pivot simple**, les tenons tournent directement dans les perçages. Le changement de mode recalcule les flancs et le couvercle.
+
+| Épaisseur | Ø bague | Ø logement | Ø oreille | Carré nominal |
+| --- | --- | --- | --- | --- |
+| 3 mm | 8 mm | 8,30 mm | 14 mm | 3 mm |
+| 4 mm | 10 mm | 10,30 mm | 18 mm | 4 mm |
+
+Les valeurs du tableau sont les dimensions physiques visées avant ajout de la compensation aux tracés. Le jeu radial par défaut vaut 0,15 mm avec bague et 0,20 mm en pivot simple. Le jeu du carré s’ajoute à chaque face. Les diamètres sont recalculés lors d’un changement d’épaisseur. Le générateur adapte les valeurs minimales à la place nécessaire pour le pivot et la liaison du couvercle.
+
+Les réglages avancés proposent un export séparé des bagues et des dix autres pièces. Pour une découpe séparée, utiliser la même épaisseur, vérifier la compensation de chaque plaque et conserver le mode avec bagues pour les deux exports. Commencer par l’éprouvette. La bague doit être solidaire de son tenon, sans adhérer au flanc. Une validation physique est nécessaire selon les tolérances de découpe.

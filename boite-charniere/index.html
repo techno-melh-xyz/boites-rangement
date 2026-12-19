@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boîte à charnière · Fablab des Loges</title>
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="../commun/menu.css"></head>
+<link rel="stylesheet" href="style.css?v=bagues1"><link rel="stylesheet" href="../commun/menu.css?v=bagues1"></head>
 <body>
 <div id="menu-boites" data-dossier="boite-charniere"></div>
-<script src="../commun/menu.js"></script>
+<script src="../commun/menu.js?v=bagues1"></script>
 <header><h1>Boîte à charnière</h1>
 <div class="actions"><button id="help" class="secondary" title="Guide de montage" aria-label="Guide de montage"><i data-icon="book"></i><span>Guide de montage</span></button><button id="export" class="primary"><i data-icon="download"></i>Exporter <span>le </span>SVG</button></div>
 </header>
@@ -13,12 +13,31 @@
 <div class="row heading"><h2><i data-icon="tune"></i>Réglages</h2><button class="link" id="reset"><i data-icon="reset"></i>Réinitialiser</button></div>
 <section><h3>Dimensions extérieures</h3><div id="dims"></div></section>
 <section><h3>Matériau</h3>
-<label class="select"><span id="swatch"></span><select id="material" aria-label="Profil de matériau"><option value="wood">Contreplaqué 3 mm</option><option value="wood4">Contreplaqué 4 mm</option><option value="isorel">Isorel 3 mm</option><option value="pmma">PMMA 3 mm</option><option value="manual">Personnalisé</option></select><i data-icon="chevron"></i></label>
+<label class="select"><span id="swatch"></span><select autocomplete="off" id="material" aria-label="Profil de matériau"><option value="wood">Contreplaqué 3 mm</option><option value="wood4">Contreplaqué 4 mm</option><option value="isorel">Isorel 3 mm</option><option value="pmma">PMMA 3 mm</option><option value="manual">Personnalisé</option></select><i data-icon="chevron"></i></label>
 <div id="thick"></div>
 </section>
-<section class="options"><label class="row">Encoche d’ouverture<input id="notch" type="checkbox" role="switch" checked></label>
-<label class="row">Numéros des pièces<input id="numbers" type="checkbox" role="switch"></label></section>
+<section id="hinge">
+<h3 id="pivotLabel">Type de charnière</h3>
+<div role="group" aria-labelledby="pivotLabel" class="modes">
+<button id="plain" aria-pressed="false"><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10"/><path d="M-5-5H5V5H-5Z" transform="rotate(26)"/></svg>Pivot simple</button>
+<button id="bushed" aria-pressed="true"><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10"/><circle r="7"/><path d="M-3.5-3.5H3.5V3.5H-3.5Z" transform="rotate(26)"/></svg>Avec bagues</button>
+</div>
+<p id="pivotInfo" class="hint" aria-live="polite"></p>
+</section>
+<section class="options"><label class="row">Encoche d’ouverture<input autocomplete="off" id="notch" type="checkbox" role="switch" checked></label>
+<label class="row">Numéros des pièces<input autocomplete="off" id="numbers" type="checkbox" role="switch"></label></section>
 <details id="advanced"><summary><i data-icon="settings"></i>Réglages avancés<i data-icon="chevron"></i></summary>
+<div id="pivotFields"></div>
+<div id="ringSettings">
+<div id="ringFields"></div>
+<div id="crossSection"><svg viewBox="-20 -20 40 40" aria-label="Coupe du pivot avec bague" role="img"></svg><div id="ringInfo"></div></div>
+<p class="hint">Le jeu du carré s’applique sur chaque face du tenon. La bague doit rester solidaire du tenon et tourner librement dans le flanc.</p>
+<details id="split"><summary>Découper les bagues à part<i data-icon="chevron"></i></summary>
+<p class="hint">Utiliser la même épaisseur de plaque. Les deux exports reprennent la compensation laser indiquée ci-dessous.</p>
+<button class="secondary" id="justRings"><i data-icon="download"></i>2 bagues seules</button>
+<button class="secondary" id="justBox"><i data-icon="download"></i>10 pièces sans les bagues</button>
+</details>
+</div>
 <div id="advancedFields"></div>
 <p class="hint">La compensation correspond à la moitié du trait de coupe. Le jeu des encoches s’applique par côté et celui des pivots au rayon.</p>
 <button id="test" class="secondary"><i data-icon="download"></i>Éprouvette SVG</button>
@@ -36,7 +55,7 @@
 <div class="tools"><button id="fit" title="Recentrer" aria-label="Recentrer"><i data-icon="fit"></i></button><button id="plus" title="Zoom avant" aria-label="Zoom avant"><i data-icon="plus"></i></button><button id="minus" title="Zoom arrière" aria-label="Zoom arrière"><i data-icon="minus"></i></button><button id="full" title="Agrandir la vue" aria-label="Agrandir la vue"><i data-icon="expand"></i></button></div>
 <div class="motion" id="motion">
 <button id="animateLid" title="Animer le couvercle" aria-label="Animer le couvercle"><i data-icon="play"></i></button>
-<div><div class="row"><label for="angle">Ouverture du couvercle</label><output id="deg">55°</output></div><input id="angle" type="range" min="0" max="110" step="1" value="55"></div>
+<div><div class="row"><label for="angle">Ouverture du couvercle</label><output id="deg">55°</output></div><input autocomplete="off" id="angle" type="range" min="0" max="110" step="1" value="55"></div>
 </div>
 <div id="planInfo" hidden></div>
 <footer><span id="count"><i data-icon="layers"></i>10 pièces</span><span id="size"></span><span id="tip"><i data-icon="mouse"></i>Glisser pour pivoter · Molette pour zoomer</span></footer>
@@ -45,11 +64,12 @@
 <dialog id="guide"><div class="row"><h2>Guide de montage</h2><button id="close" aria-label="Fermer"><i data-icon="close"></i></button></div>
 <div class="guideContent"><div id="diagram"></div>
 <p id="info"></p>
-<ol><li><b>Vérifier l’ajustement.</b> Mesurer l’épaisseur réelle de la plaque. Découper l’éprouvette et essayer le tenon, puis faire tourner le petit pivot dans le trou. Ajuster les jeux si nécessaire.</li>
-<li><b>Découper à l’échelle 1:1.</b> Utiliser les millimètres et conserver les dimensions du SVG. La compensation est déjà appliquée. Découper les deux perçages en premier. Les numéros ci-dessus servent uniquement au repérage.</li>
+<ol><li><b>Vérifier l’ajustement.</b> Mesurer l’épaisseur réelle de la plaque. <span id="testGuide"></span> Ajuster les jeux si nécessaire.</li>
+<li><b>Découper à l’échelle 1:1.</b> Utiliser les millimètres et conserver les dimensions du SVG. La compensation est déjà appliquée. Découper les ouvertures intérieures avant les contours extérieurs. Les numéros ci-dessus servent uniquement au repérage.</li>
 <li><b>Assembler le couvercle.</b> Emboîter la façade 7, le dos 8 et les flancs 9 et 10 sur le dessus 6. Les deux petits pivots de la pièce 8 doivent dépasser de chaque côté, sous les arrondis.</li>
-<li><b>Monter le socle.</b> Placer la façade 2 et le dos 3 sur le fond 1. Engager les pivots dans les trous des flancs 4 et 5 du socle avant de refermer les côtés.</li>
+<li id="ringGuide"><b>Poser les bagues 11 et 12.</b> Emboîter chaque bague sur un tenon de la traverse 8, à fleur de son extrémité. Vérifier qu’elle tourne avec lui. Si nécessaire après l’essai à sec, fixer uniquement le carré au tenon. Garder la périphérie libre.</li>
+<li><b>Monter le socle.</b> Placer la façade 2 et le dos 3 sur le fond 1. Engager <span id="pinGuide">les pivots</span> dans les trous des flancs 4 et 5 du socle avant de refermer les côtés.</li>
 <li><b>Faire un essai à sec.</b> Vérifier l’ouverture et le jeu avant collage. Si nécessaire, coller uniquement les assemblages fixes. Laisser les pivots libres. La simulation s’arrête à 110° sans butée mécanique.</li></ol>
 <p>Le profil Contreplaqué propose une compensation de départ à calibrer. Les valeurs d’Isorel et de PMMA reprennent les profils de Photophore. Le rendu des matériaux est indicatif.</p>
 <p><b>Exemple en contreplaqué de 4 mm</b><br>Largeur 79,7 mm, profondeur 60 mm, socle 58,5 mm et couvercle 20 mm.</p><button id="example" class="secondary">Charger cet exemple</button><br><button id="test2" class="secondary"><i data-icon="download"></i>Télécharger l’éprouvette SVG</button></div></dialog>
-<script src="earcut.js"></script><script src="geometry.js"></script><script src="view.js"></script><script src="app.js"></script></body></html>
+<script src="earcut.js"></script><script src="geometry.js?v=bagues1"></script><script src="view.js?v=bagues1"></script><script src="app.js?v=bagues1"></script></body></html>

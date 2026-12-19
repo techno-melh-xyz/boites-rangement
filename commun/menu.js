@@ -26,7 +26,7 @@
     return fallback;
   }
   root.innerHTML=`<div class="menu-row">
-   <a class="menu-brand"><svg viewBox="0 0 42 42" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect width="42" height="42" rx="11" fill="#3269f0" stroke="none"/><path d="M8 16 21 9l13 7-13 7zM8 16v13l13 7 13-7V16M21 23v13M8 22l13 7 13-7" transform="translate(0 -1.5)"/></svg>Fablab des Loges</a>
+   <a class="menu-brand" href="https://applications.techno-melh.xyz/" target="_top" title="Retour à l’accueil des applications de la MELH"><img width="38" height="38" alt=""><span>Fablab des Loges<small>Retour aux applications</small></span></a>
    <div role="navigation" aria-label="Boîtes de rangement" class="menu-nav"></div>
    <a class="menu-admin" target="_blank" rel="noopener noreferrer" aria-label="Administration Moodle" title="Modifier le menu avec un compte administrateur Moodle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3.5 5v6c0 5 4 9 8.5 11 4.5-2 8.5-6 8.5-11V5Z"/><path d="m8 12 3 3 5-6"/></svg><span>Administration Moodle</span></a>
   </div>
@@ -34,10 +34,10 @@
   <a target="_blank" rel="noopener noreferrer">Ouvrir l’éditeur dans Moodle</a>
   <form method="dialog"><button value="retry">Réessayer</button><button value="close">Fermer</button></form></dialog>`;
   const admin=root.querySelector('.menu-admin'),dialog=root.querySelector('dialog'),nav=root.querySelector('.menu-nav');
-  root.querySelector('.menu-brand').href=new URL('index.html',base);
+  root.querySelector('.menu-brand img').src=new URL('commun/applications.png',base);
   admin.href=dialog.querySelector('a').href=moodle+'boites_manage.php';
   function draw(items){
-    const links=[{folder:'',label:'Accueil'},...items].map(({label,folder})=>{
+    const links=[{folder:'',label:'Toutes les boîtes'},...items].map(({label,folder})=>{
       const a=document.createElement('a');
       a.textContent=label;
       a.href=new URL((folder?folder+'/':'')+'index.html',base);

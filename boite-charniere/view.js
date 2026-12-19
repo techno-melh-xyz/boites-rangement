@@ -19,6 +19,9 @@ function makeViewer(canvas){
        if(Geo.area(circ)*Geo.area(p.p)>0)circ.reverse();
        starts.push(flat.length);flat=flat.concat(circ);loops.push(circ)
      }
+     if(p.square){
+       starts.push(flat.length);flat=flat.concat(p.square);loops.push(p.square)
+     }
      const idx=earcut(flat.flat(),starts),n=flat.length,verts=[],faces=[];
      for(let s of [0,o.t])for(let [u,v] of flat){
        let d=p.origin+s,a=p.plane==='xy'?[u,v,d]:p.plane==='xz'?[u,d,v]:[d,u,v];
@@ -91,6 +94,7 @@ function makeViewer(canvas){
        if(Math.abs(det)<.000001)continue;
        let light=.855+.25*nz+.118*ny-.103*nx;
        let col=cut?edge:palette;
+       if(m.p.square&&!cut)col=palette.map(value=>value*1.12);
        if(cut)light+=.035;
        let red=light*col[0],green=light*col[1],blue=light*col[2];
        let id=1+m.id*2+(cut?1:0);

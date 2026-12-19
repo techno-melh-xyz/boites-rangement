@@ -22,7 +22,7 @@ function showBoxes(items,base){
 }
 function preview(row){
   const c=row.querySelector('canvas'),s=row.querySelector('input'),out=row.querySelector('output');
-  const o={w:120,d:88,h:54,l:22,t:3,play:.05,slack:.2,burn:.085,pitch:3,notch:true,color:'wood'};
+  const o={w:120,d:88,h:54,l:22,t:3,play:.05,...Geo.defaults(3),burn:.085,pitch:3,notch:true,color:'wood'};
   const state={az:34,el:24,angle:55,zoom:1,panX:0,panY:0};
   const v=makeViewer(c);
   v.build(Geo.make(o),o);

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="65.51mm" height="24.17mm" viewBox="0 0 65.51 24.17">
+<g fill="none" stroke="#ff0000" stroke-width="0.1"><g id="perçages"><circle cx="12.085" cy="12.085" r="4.065"/>
+<rect id="carre-3" x="57.01" y="5.67" width="2.83" height="2.83"/>
+</g>
+<g id="contours"><path id="piece-1" d="M3 3L27.17 3L27.17 7.62L24.17 7.62L24.17 16.55L27.17 16.55L27.17 21.17L3 21.17Z"><title>1 · Test • palier</title></path>
+<path id="piece-2" d="M30.17 10.5L33.17 10.5L33.17 3L48.34 3L48.34 7.5L51.34 7.5L51.34 16.67L48.34 16.67L48.34 21.17L33.17 21.17L33.17 13.67L30.17 13.67Z"><title>2 · Test • pivot</title></path>
+<circle id="piece-3" cx="58.425" cy="7.085" r="4.085"><title>3 · Test • bague</title></circle>
+</g></g></svg>

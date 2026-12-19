@@ -22,10 +22,33 @@ const Geo=(()=>{
    let x=p.map(q=>q[0]),y=p.map(q=>q[1]),a=Math.min(...x),b=Math.min(...y);
    return {a,b,w:Math.max(...x)-a,h:Math.max(...y)-b}
  }
+ // Jeux radiaux et jeu par face du carré, avant compensation du trait.
+ function defaults(t){
+   return {bushing:true,ring:Math.max(2*t+2,2.5*t),ear:4*t+2,fit:0,slack:.15}
+ }
+ function limits({t,bushing,fit=0,ring,slack,ear}){
+   const ceil=v=>Math.ceil(v*100-1e-8)/100;
+   const R=bushing?ear/2:2*t;
+   return {
+     // Au moins une demi-épaisseur entre l’angle du carré et le bord de la bague.
+     ring:[ceil(Math.SQRT2*(t+2*fit)+t),4*t],
+     ear:[ceil(Math.max(4*t,ring+2*slack+1.4*t)),6*t],
+     w:[Math.max(40,t*10),360],d:[Math.max(40,t*10+R),300],
+     h:[Math.max(20,t*6.5,R+3.5*t),180],
+     l:[Math.max(12,5*t,R+slack+.45+2.5*t),100]
+   }
+ }
  function make(o){
    const {w,t,h,l,burn,play,slack,pitch}=o;
-   const R=2*t,r=R+slack+.15,D=o.d-R,parts=[],sample=[];
-   const hole=Math.SQRT2*t/2+slack;
+   const {bushing=false,ring,ear,fit=0}=o;
+   const R=bushing?ear/2:2*t,r=R+slack+.15,D=o.d-R,parts=[],sample=[];
+   const taper=R+t;
+   const range=limits(o);
+   if(bushing && ( !Number.isFinite(ring) || !Number.isFinite(ear) || !Number.isFinite(fit) ||
+       fit<0 || fit>.2 || ring<range.ring[0]-1e-8 || ring>range.ring[1]+1e-8 ||
+       ear<range.ear[0]-1e-8 || ear>range.ear[1]+1e-8 || l<range.l[0]-1e-8 ||
+       h<range.h[0]-1e-8 ))throw Error('Cotes de charnière incompatibles.');
+   const hole=(bushing?ring/2:Math.SQRT2*t/2)+slack;
    if(h<6.5*t-1e-8||l<5*t-1e-8||D<10*t-1e-8||w<10*t-1e-8)throw Error('Dimensions insuffisantes pour cette épaisseur.');
    // Les intervalles sont communs aux deux faces d’un même assemblage.
    function joints(a,b){
@@ -51,7 +74,7 @@ const Geo=(()=>{
      const zx=lid?l-t:-h+t, zOuter=lid?l:-h;
      const a=rear+t,b=D-t, left=t,right=w-t;
      const across=joints(left,right),along=joints(a,b);
-     const frontJ=joints(lid?0:zx,lid?zx:0),backJ=lid?joints(r+.3,zx):joints(zx,-3*t);
+     const frontJ=joints(lid?0:zx,lid?zx:0),backJ=lid?joints(r+.3,zx):joints(zx,-taper);
      let p=[];
      edge(p,0,left,right,a,-t,across);edge(p,1,a,b,right,t,along);
      edge(p,0,right,left,b,t,across);edge(p,1,b,a,left,-t,along);
@@ -84,9 +107,24 @@ const Geo=(()=>{
      if(lid){
        edge(p,0,D,rear,l,-t,along,play);edge(p,1,l,r,rear,t,backJ,play)
      }else{
-       arc(p,0,0,R,0,pi*1.25,50);edge(p,1,-3*t,-h,rear,t,backJ,play)
+       arc(p,0,0,R,0,pi*1.25,50);edge(p,1,-taper,-h,rear,t,backJ,play)
      }
      for(const x of [0,right])part('Flanc '+(x?'droit':'gauche')+(lid?' du couvercle':' du socle'),p,lid?[]:[[0,0,hole]],'yz',x,lid)
+   }
+   // Les bagues sont solidaires des pivots. Leurs faces affleurent les flancs.
+   function addRing(name,x,target){
+     const radius=ring/2,outer=radius+burn,a=t/2+fit;
+     const disc=[],contour=[];
+     arc(disc,0,0,radius,0,2*pi*95/96,95);
+     arc(contour,0,0,outer,0,2*pi*95/96,95);
+     // Évidement de sens opposé au disque pour le maillage 3D.
+     const square=[[-a,-a],[-a,a],[a,a],[a,-a]];
+     target.push({name,plane:'yz',origin:x,lid:true,p:disc,contour,holes:[],bores:[],
+       radius,outer,square,cutSide:2*(a-burn),box:{a:-outer,b:-outer,w:2*outer,h:2*outer}});
+   }
+   if(bushing){
+     addRing('Bague gauche',0,parts);
+     addRing('Bague droite',w-t,parts)
    }
    // Éprouvette avec le même trou, un pivot, un tenon et sa mortaise.
    const j=[[-1.5*t,1.5*t]];
@@ -94,6 +132,7 @@ const Geo=(()=>{
    q.push([-4*t,3*t]);part('Test • palier',q,[[-t,0,hole]],'',0,false,sample);
    q=[[-3*t,-t/2],[-2*t,-t/2],[-2*t,-3*t]];edge(q,1,-3*t,3*t,3*t,t,j);
    q.push([-2*t,3*t],[-2*t,t/2],[-3*t,t/2]);part('Test • pivot',q,[],'',0,false,sample);
+   if(bushing)addRing('Test • bague',0,sample);
    return {parts,sample,R,D,hole};
  }
  function layout(parts,gap=3){
@@ -118,11 +157,15 @@ const Geo=(()=>{
    const {W,H,items}=sheet;let bores='',paths='',numbers='';
    for(const {p,x,y,id} of items){
      for(const [a,b,r] of p.bores)bores+='<circle cx="'+f(a+x)+'" cy="'+f(b+y)+'" r="'+f(r)+'"/>\n';
-     paths+='<path id="piece-'+id+'" d="M'+p.contour.map(([a,b])=>f(a+x)+' '+f(b+y)).join('L')+'Z"><title>'+id+' · '+p.name+'</title></path>\n';
-     if(labels)numbers+='<text x="'+f(x+p.box.a+p.box.w/2)+'" y="'+f(y+p.box.b+p.box.h/2)+'">'+id+'</text>'
+     if(p.square){
+       // SVG exact : un cercle extérieur et une ouverture carrée, non polygonisés.
+       bores+='<rect id="carre-'+id+'" x="'+f(x-p.cutSide/2)+'" y="'+f(y-p.cutSide/2)+'" width="'+f(p.cutSide)+'" height="'+f(p.cutSide)+'"/>'+"\n";
+       paths+='<circle id="piece-'+id+'" cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(p.outer)+'"><title>'+id+' · '+p.name+'</title></circle>'+"\n";
+     }else paths+='<path id="piece-'+id+'" d="M'+p.contour.map(([a,b])=>f(a+x)+' '+f(b+y)).join('L')+'Z"><title>'+id+' · '+p.name+'</title></path>\n';
+     if(labels)numbers+='<text font-size="'+(p.square?f(p.radius*.73):5)+'" x="'+f(x+p.box.a+p.box.w/2)+'" y="'+f(y+p.box.b+p.box.h/2)+'">'+id+'</text>'
    }
    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+f(W)+'mm" height="'+f(H)+'mm" viewBox="0 0 '+f(W)+' '+f(H)+'">\n<g fill="none" stroke="#ff0000" stroke-width="0.1"><g id="perçages">'+bores+'</g>\n<g id="contours">'+paths+'</g></g>'+(labels?'<g fill="#2556a5" font-size="5" text-anchor="middle" dominant-baseline="central">'+numbers+'</g>':'')+'</svg>'
  }
- return {make,layout,svg,area,bounds,arc};
+ return {make,layout,svg,area,bounds,arc,defaults,limits};
 })();
 if(typeof module!=='undefined')module.exports=Geo;
