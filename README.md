@@ -35,7 +35,7 @@ Lancer `node verify.cjs` pour les contrôles géométriques. La triangulation ut
 
 ### Dépassement des tenons pour le ponçage
 
-Dans **Réglages avancés**, le curseur **Dépassement des tenons** ajoute de 0 à 1 mm par extrémité, par pas de 0,01 mm. La valeur par défaut de 0 mm conserve les plans précédents. Avec une plaque de 3 mm et un dépassement de 0,25 mm, un doigt traversant de 3 mm mesure 3,25 mm avant ponçage. Une pièce avec des tenons sur deux bords opposés gagne 0,50 mm au total.
+Dans **Réglages avancés**, le curseur **Dépassement des tenons** ajoute de 0 à 2 mm par extrémité, par pas de 0,01 mm. La valeur par défaut de 0 mm conserve les plans précédents. Avec une plaque de 3 mm et un dépassement de 0,25 mm, un doigt traversant de 3 mm mesure 3,25 mm avant ponçage. Une pièce avec des tenons sur deux bords opposés gagne 0,50 mm au total.
 
 La surépaisseur s’applique aux doigts complémentaires du fond, des parois et du couvercle, aux pivots latéraux et aux deux tenons de chaque lamelle intérieure. Les épaulements, mortaises, perçages, axes, bagues et jeux conservent leurs cotes. La compensation du trait intervient ensuite, indépendamment du dépassement.
 

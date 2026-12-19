@@ -55,7 +55,7 @@ const Geo=(()=>{
      l:[Math.max(12,5*t,internal?hinge.minHeight:flat?0:R+slack+.45+2.5*t),100]
    }
  }
- const maxOverhang=1;
+ const maxOverhang=2;
  function make(o){
    const {w,t,l,burn,play,slack,pitch,flat=false,internal=false,ring,ear,fit=0}=o;
    const {overhang=0}=o;

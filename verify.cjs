@@ -312,12 +312,12 @@ function checkOverhang(o){
    assert.notEqual(svg,G.svg(G.plan(nominal,mode,o.space)))
  }
 }
-for(const t of [2,3,4,6])for(const overhang of [.01,.25,.5,1]){
+for(const t of [2,3,4,6])for(const overhang of [.01,.25,.5,1,1.01,1.5,1.99,2]){
  for(const mode of [{},{...G.defaults(t)},{flat:true},{flat:true,...G.defaults(t)},{internal:true,pin:3}]){
    const o={...defaultBox,...mode,t,overhang,burn:overhang===.01?.2:.085,play:.2};
    for(const key of ['h','l','d','w'])o[key]=Math.ceil(G.limits(o)[key][0]*10-1e-8)/10;
    checkOverhang(o)
  }
 }
-for(const overhang of [-.01,1.01,NaN,Infinity])assert.throws(()=>G.make({...defaultBox,overhang}),RangeError);
+for(const overhang of [-.01,2.01,NaN,Infinity])assert.throws(()=>G.make({...defaultBox,overhang}),RangeError);
 console.log(tested+' configurations validées pour les trois plans');
