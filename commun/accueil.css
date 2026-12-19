@@ -1,0 +1,21 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fc;color:#172541;font:16px/1.55 "Segoe UI",Arial,sans-serif}
+main{width:min(1060px,91vw);margin:clamp(30px,7vh,84px) auto}
+h1,h2,p{margin:0}h1{font-size:clamp(1.9rem,4vw,2.65rem);letter-spacing:-.04em;line-height:1.16}
+p{color:#506078;margin:10px 0 0}main>p{font-size:1.07rem}
+#catalogue{display:grid;gap:22px;margin-top:32px}
+article{border-radius:20px;overflow:hidden;background:white;border:1px solid #dfe5ef;box-shadow:0 6px 28px #24364e08;display:flex;align-items:center;justify-content:space-between;padding:25px 36px;gap:20px}
+article.hinge{display:grid;grid-template-columns:1.18fr 1fr;padding:0;gap:0;align-items:stretch}
+h2{font-size:1.7rem;line-height:1.2;letter-spacing:-.035em}
+.fiche{padding:clamp(25px,4vw,54px);align-self:center}
+.spec{color:#2358d3;font-size:.88rem;font-weight:650;margin-bottom:12px}
+ul{list-style:none;padding:0;margin:22px 0 28px}
+li{display:flex;gap:12px;margin:6px 0}
+li:before{content:'✓';font-weight:bold;color:#245bdb}
+article a{background:#245bdb;color:white;display:inline-block;text-decoration:none;padding:11px 20px;font-weight:600;border-radius:9px;white-space:nowrap}article a:hover{background:#1846b1}
+.apercu{display:flex;flex-direction:column;align-items:center;background:radial-gradient(circle,#c5d3eb 1px,transparent 1.1px) center/20px 20px,#eaf0fa;min-width:0;padding:12px 0 24px;min-height:450px;gap:10px}
+canvas{display:block;flex:1;height:0;width:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+label{border-radius:12px;background:white;padding:11px 18px;font-size:.92rem;font-weight:600;display:flex;align-items:center;gap:12px;width:min(338px,93%);box-shadow:0 2px 6px #24457912}
+output{color:#1f51c4;min-width:36px;text-align:right}
+input{flex:1;min-width:0;accent-color:#245bdb}
+@media(max-width:740px){article.hinge{grid-template-columns:1fr}.apercu{min-height:340px}article{align-items:flex-start;flex-direction:column;padding:22px}#catalogue{margin-top:22px}.fiche{padding:25px}main>p{font-size:1rem}}

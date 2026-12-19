@@ -1,0 +1,171 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const icons={
+ tune:'M3 6h5m4 0h9M3 17h10m4 0h4M8 4h4v4H8zM13 15h4v4h-4z',
+ reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+ book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ chevron:'M6 9l6 6 6-6',
+ settings:'M10 2h4l.6 2.5 2 .9 2.2-1.3 2.5 3.2-1.5 2 .3 2.1 2.2 1.4-1.2 3.9-2.7-.1-1.5 1.6-.1 2.7-3.8 1.2-1.5-2.3-2.2-.5-2 1.5-3.1-2.7 1.3-2.3-.9-2.1L2 13v-3.9l2.7-.6 1-2.2-.5-2 3-1.7L10 4z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0',
+ cube:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',
+ plan:'M3 3h8v8H3zM15 3h6v12h-6zM3 15h8v6H3zM15 19h6v2h-6z',
+ plus:'M5 12h14M12 5v14',minus:'M5 12h14',fit:'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M9 9h6v6H9z',
+ expand:'M3 9V3h6m6 0h6v6M3 15v6h6m12-6v6h-6',shrink:'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6',
+ play:'M6 3.7q0-1.7 1.6-.8l13 8.2q1.4.9 0 1.8l-13 8.2Q6 22 6 20z',pause:'M5 4h5v16H5zm9 0h5v16h-5z',
+ layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+ mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0zM12 6v4',close:'M5 5l14 14M5 19 19 5'
+};
+function icon(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'}
+document.querySelectorAll('i[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon));
+const viewer=makeViewer($('model'));
+const fields=[
+ ['w','Largeur',120,40,360,.1],['d','Profondeur',88,40,300,.1],
+ ['h','Hauteur du socle',54,20,180,.1],['l','Hauteur du couvercle',22,12,100,.1],
+ ['t','Épaisseur',3,2,6,.01],['burn','Compensation laser',.085,0,.2,.001],
+ ['play','Jeu des encoches',.05,0,.2,.01],['slack','Jeu des pivots',.2,.05,.6,.01],
+ ['pitch','Largeur cible des doigts',3,1.5,6,.1],['space','Écart entre les pièces',3,1,10,.5]
+];
+const fmt=(n,d=2)=>n.toLocaleString('fr-FR',{maximumFractionDigits:d});
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
+function fill(s){s.style.setProperty('--fill',100*(s.value-s.min)/(s.max-s.min)+'%')}
+let config,model,sheet,frame,settle,animation=0;
+const state={angle:55,az:34,el:24,zoom:1,panX:0,panY:0,numbers:false,view:'3d'};
+const views={'3d':[34,24],front:[0,0],side:[90,0],top:[0,90]};
+function draw(quick=false){
+ cancelAnimationFrame(frame);
+ frame=requestAnimationFrame(()=>{
+   if(state.view==='plan'){
+     $('sheet').style.transform='translate('+state.panX+'px,'+state.panY+'px) scale('+state.zoom+')'
+   }else viewer.draw(state,quick);
+ });
+ clearTimeout(settle);if(quick)settle=setTimeout(()=>draw(),140)
+}
+function setField(id,v){
+ const range=$('r'+id);
+ range.value=v;$(id).value=range.value;fill(range)
+}
+function rebuild(changed){
+ let t=+$('rt').value;
+ let mins={w:Math.max(40,t*10),d:Math.max(40,t*12),h:Math.max(20,6.5*t),l:Math.max(12,5*t)};
+ let adjusted=[];
+ for(let [k,min] of Object.entries(mins)){
+   let v=+$(k).value;
+   $(k).min=$('r'+k).min=Math.ceil(min*10-1e-6)/10;
+   setField(k,v);
+   if(v<min-.00001)adjusted.push(k)
+ }
+ if(adjusted.length)$('notice').textContent='Cotes minimales ajustées pour loger les assemblages.';
+ if(['t','burn'].includes(changed))$('material').value='manual';
+ config=Object.fromEntries(fields.map(([k])=>[k,+$('r'+k).value]));
+ config.notch=$('notch').checked;config.color=$('material').value;
+ $('swatch').style.backgroundColor=({pmma:'#bcd9e9',isorel:'#b8885b',manual:'#c5cbd6'})[config.color]||'#edc290';
+ model=Geo.make(config);sheet=Geo.layout(model.parts,config.space);
+ viewer.build(model,config);
+ $('sheet').innerHTML=Geo.svg(sheet,state.numbers);
+ $('size').textContent=[config.w,config.d,config.h+config.l].map(x=>fmt(x)).join(' × ')+' mm';
+ $('planInfo').textContent='Plan de découpe · '+fmt(sheet.W)+' × '+fmt(sheet.H)+' mm';
+ draw(!!changed)
+}
+for(const [id,title,v,min,max,step] of fields){
+ let target=['w','d','h','l'].includes(id)?'dims':id==='t'?'thick':'advancedFields';
+ let unit=id==='pitch'?'× ép.':'mm';
+ let block=document.createElement('div');block.className='field';
+ block.innerHTML='<div class="row"><label for="'+id+'">'+title+'</label><div class="value"><input id="'+id+'" type="number" step="'+step+'" min="'+min+'" max="'+max+'" value="'+v+'" inputmode="decimal" required><span>'+unit+'</span></div></div><input id="r'+id+'" type="range" aria-label="'+title+'" min="'+min+'" max="'+max+'" value="'+v+'" step="'+step+'">';
+ $(target).appendChild(block);
+ let s=$('r'+id),input=$(id);fill(s);
+ s.oninput=()=>{input.value=s.value;fill(s);$('notice').textContent='';rebuild(id)};
+ input.onfocus=()=>input.select();
+ input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+ input.onchange=()=>{
+   let num=input.valueAsNumber,ok=input.validity.valid;
+   setField(id,Number.isFinite(num)?num:s.value);
+   $('notice').textContent=ok?'':title+' : valeur ajustée à '+fmt(+s.value,3)+' '+unit+'.';
+   if(!ok){input.setCustomValidity($('notice').textContent);input.reportValidity();input.setCustomValidity('')}
+   rebuild(id)
+ };
+ input.oninput=()=>input.setCustomValidity('')
+}
+$('material').onchange=()=>{
+ let key=$('material').value;
+ if(key!=='manual'){setField('t',key==='wood4'?4:3);setField('burn',key==='pmma'?.075:.085)}
+ rebuild()
+};
+$('notch').onchange=()=>rebuild();
+$('numbers').onchange=()=>{state.numbers=$('numbers').checked;$('sheet').innerHTML=Geo.svg(sheet,state.numbers);draw()};
+function fit(){Object.assign(state,{zoom:1,panX:0,panY:0});draw()}
+function mark(){document.querySelectorAll('#toolbar [data-view]').forEach(b=>{let active=b.dataset.view===state.view;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',active)})}
+function view(mode){
+ state.view=mode;state.moving=!!animation;let flat=mode==='plan';
+ if(flat)stopMotion();else [state.az,state.el]=views[mode];
+ $('model').hidden=flat;
+ $('planInfo').hidden=$('sheet').hidden=!flat;$('motion').hidden=flat;
+ $('tip').lastChild.textContent=flat?'Glisser pour déplacer · Molette pour zoomer':'Glisser pour pivoter · Molette pour zoomer';
+ mark();fit()
+}
+document.querySelectorAll('#toolbar [data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
+function zoom(f){state.zoom=clamp(state.zoom*f,.35,6);draw(true)}
+$('plus').onclick=()=>zoom(1.2);$('minus').onclick=()=>zoom(1/1.2);$('fit').onclick=()=>{state.moving=!!animation;fit()};
+function big(){let enabled=document.body.classList.toggle('big');$('full').firstChild.innerHTML=icon(enabled?'shrink':'expand');$('full').title=enabled?'Réduire la vue':'Agrandir la vue';$('full').setAttribute('aria-label',$('full').title);draw()}
+$('full').onclick=big;
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('guide').open&&document.body.classList.contains('big'))big()});
+function setAngle(n,quick=true){
+ state.moving=true;state.angle=n;$('angle').value=n;fill($('angle'));$('deg').textContent=Math.round(n)+'°';draw(quick)
+}
+function stopMotion(){cancelAnimationFrame(animation);animation=0;$('animateLid').firstChild.innerHTML=icon('play');$('animateLid').title='Animer le couvercle';$('animateLid').setAttribute('aria-label',$('animateLid').title)}
+$('angle').oninput=e=>{stopMotion();setAngle(+e.target.value)};
+$('animateLid').onclick=()=>{
+ if(animation){stopMotion();draw();return}
+ let t=performance.now(),phase=Math.acos(1-state.angle/55);
+ $('animateLid').firstChild.innerHTML=icon('pause');$('animateLid').title='Pause';$('animateLid').setAttribute('aria-label','Pause');
+ function step(now){setAngle(55*(1-Math.cos(phase+(now-t)*.00165)));animation=requestAnimationFrame(step)}
+ animation=requestAnimationFrame(step)
+};
+const stage=$('stage');let pointers=new Map();
+stage.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0012))};
+stage.oncontextmenu=e=>e.preventDefault();
+stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
+stage.onlostpointercapture=e=>{pointers.delete(e.pointerId);draw()};
+function move(dx,dy,pan){
+ if(pan||state.view==='plan'){state.panX+=dx;state.panY+=dy}
+ else{state.az-=dx*.45;state.el=clamp(state.el+dy*.45,-90,90);state.view='3d';mark()}
+ draw(true)
+}
+stage.onpointermove=e=>{
+ let last=pointers.get(e.pointerId);if(!last)return;
+ pointers.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pointers.size===2){
+   let other=Array.from(pointers).find(([id])=>id!==e.pointerId)[1];
+   zoom(Math.hypot(e.clientX-other[0],e.clientY-other[1])/Math.max(1,Math.hypot(last[0]-other[0],last[1]-other[1])))
+ }else move(e.clientX-last[0],e.clientY-last[1],e.shiftKey||e.buttons!==1)
+};
+stage.onkeydown=e=>{
+ let delta={ArrowLeft:[-15,0],ArrowRight:[15,0],ArrowUp:[0,15],ArrowDown:[0,-15]}[e.key];
+ if(delta){e.preventDefault();move(...delta,e.shiftKey)}
+ if(e.key==='+'||e.key==='=')zoom(1.2);if(e.key==='-')zoom(1/1.2)
+};
+$('reset').onclick=()=>{
+ stopMotion();setField('t',3);rebuild();fields.forEach(([k,,v])=>setField(k,v));
+ $('material').value='wood';$('notch').checked=true;$('numbers').checked=state.numbers=false;
+ $('notice').textContent='';setAngle(55);rebuild();view('3d')
+};
+function download(test){
+ let doc=test?Geo.layout(model.sample,config.space):sheet;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Geo.svg(doc)],{type:'image/svg+xml;charset=utf-8'}));
+ a.download=(test?'Essai-pivot':'Boite-charniere-'+config.w+'x'+config.d+'x'+ +(config.h+config.l).toFixed(2))+'-'+config.t+'mm.svg';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+$('export').onclick=()=>download(false);$('test').onclick=$('test2').onclick=()=>download(true);
+$('help').onclick=()=>{
+ stopMotion();$('diagram').innerHTML=Geo.svg(sheet,true).replaceAll('id="','id="guide-');
+ $('info').textContent='Encombrement fermé, charnière comprise · '+$('size').textContent+'. Diamètre nominal des paliers · '+fmt(model.hole*2,3)+' mm. Les hauteurs se mesurent depuis la ligne de fermeture.';
+ $('guide').showModal()
+};
+$('example').onclick=()=>{
+ $('guide').close();$('reset').click();$('material').value='wood4';setField('t',4);rebuild();
+ for(const [k,v] of Object.entries({w:79.7,d:60,h:58.5,l:20}))setField(k,v);
+ rebuild();view('3d')
+};
+$('close').onclick=()=>$('guide').close();
+$('guide').onclick=e=>{if(e.target===$('guide')&&e.clientX<$('guide').getBoundingClientRect().left)$('guide').close()};
+new ResizeObserver(()=>draw()).observe(stage);
+fill($('angle'));rebuild();view('3d');

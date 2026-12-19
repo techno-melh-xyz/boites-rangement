@@ -1,0 +1,128 @@
+'use strict';
+// Repère en mm : X de gauche à droite, Y de l'axe vers la façade, Z vertical.
+// Le plan médian des pivots est Y=Z=0. Les contours sont nominaux avant burn.
+const Geo=(()=>{
+ const pi=Math.PI;
+ function arc(p,cx,cy,r,a,b,n=40){
+   for(let i=0;i<=n;i++){let u=a+(b-a)*i/n;p.push([cx+r*Math.cos(u),cy+r*Math.sin(u)])}
+ }
+ function clean(p){return p.filter(([x,y],i)=>{let q=p[(i+p.length-1)%p.length];return Math.hypot(x-q[0],y-q[1])>1e-6})}
+ function area(p){return p.reduce((s,[x,y],i)=>{let q=p[(i+1)%p.length];return s+x*q[1]-y*q[0]},0)/2}
+ function offset(p,k){
+   if(!k)return p;
+   const sign=Math.sign(area(p));
+   function normal(a,b){let x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);return [sign*y/l,-sign*x/l]}
+   return p.map((a,i)=>{
+     let u=normal(p[(i+p.length-1)%p.length],a),v=normal(a,p[(i+1)%p.length]);
+     let f=k/(1+u[0]*v[0]+u[1]*v[1]);
+     return [a[0]+(u[0]+v[0])*f,a[1]+(u[1]+v[1])*f];
+   })
+ }
+ function bounds(p){
+   let x=p.map(q=>q[0]),y=p.map(q=>q[1]),a=Math.min(...x),b=Math.min(...y);
+   return {a,b,w:Math.max(...x)-a,h:Math.max(...y)-b}
+ }
+ function make(o){
+   const {w,t,h,l,burn,play,slack,pitch}=o;
+   const R=2*t,r=R+slack+.15,D=o.d-R,parts=[],sample=[];
+   const hole=Math.SQRT2*t/2+slack;
+   if(h<6.5*t-1e-8||l<5*t-1e-8||D<10*t-1e-8||w<10*t-1e-8)throw Error('Dimensions insuffisantes pour cette épaisseur.');
+   // Les intervalles sont communs aux deux faces d’un même assemblage.
+   function joints(a,b){
+     const n=Math.max(1,Math.floor(((b-a)/(pitch*t)+.25)/2));
+     const step=(b-a)/(2*n+1);
+     return Array.from({length:n},(_,i)=>[a+(1+2*i)*step,a+(2+2*i)*step])
+   }
+   function edge(p,vertical,from,to,base,move,list=[],extra=0){
+     const at=(a,b)=>p.push(vertical?[b,a]:[a,b]);at(from,base);
+     for(const pair of (from<to?list:list.slice().reverse())){
+       let a=pair[0]-extra,b=pair[1]+extra;if(from>to)[a,b]=[b,a];
+       at(a,base);at(a,base+move);at(b,base+move);at(b,base)
+     }
+     at(to,base)
+   }
+   function part(name,p,holes,plane,origin,lid,target=parts){
+     p=clean(p);let contour=offset(p,burn);
+     target.push({name,p,holes,plane,origin,lid,contour,box:bounds(contour),
+       bores:holes.map(([x,y,r])=>[x,y,r-burn])})
+   }
+   for(const lid of [false,true]){
+     const rear=lid?-t/2:t, z0=lid?0:-h,z1=lid?l:0;
+     const zx=lid?l-t:-h+t, zOuter=lid?l:-h;
+     const a=rear+t,b=D-t, left=t,right=w-t;
+     const across=joints(left,right),along=joints(a,b);
+     const frontJ=joints(lid?0:zx,lid?zx:0),backJ=lid?joints(r+.3,zx):joints(zx,-3*t);
+     let p=[];
+     edge(p,0,left,right,a,-t,across);edge(p,1,a,b,right,t,along);
+     edge(p,0,right,left,b,t,across);edge(p,1,b,a,left,-t,along);
+     part(lid?'Dessus':'Fond',p,[],'xy',lid?zx:-h,lid);
+     for(const back of [false,true]){
+       let j=back?backJ:frontJ, gap=slack+.15;
+       p=[];
+       if(lid&&back){
+         // Tenons d'axe de section carrée, épaulement avec jeu latéral.
+         p.push([0,-t/2],[w,-t/2],[w,t/2],[right-gap,t/2],[right-gap,r+.25],[right,r+.25]);
+         edge(p,1,r+.25,z1,right,t,j)
+       }else{
+         if(lid) p.push([left,0],[right,0]);
+         else edge(p,0,left,right,zOuter,t,across,play);
+         edge(p,1,z0,z1,right,t,j)
+       }
+       if(lid)edge(p,0,right,left,zOuter,-t,across,play);
+       else if(!back&&o.notch)arc(p,w/2,0,Math.min(w*.115,h*.24,15),0,-pi);
+       if(lid&&back){
+         edge(p,1,z1,r+.25,left,-t,j);
+         p.push([left+gap,r+.25],[left+gap,t/2],[0,t/2])
+       }else edge(p,1,z1,z0,left,-t,j);
+       part((back?'Dos':'Façade')+(lid?(back?' avec pivots':' du couvercle'):' du socle'),p,[],'xz',back?rear:b,lid)
+     }
+     p=[];
+     if(lid) {
+       p.push([rear,r]);arc(p,0,0,r,pi/2,0);p.push([D,0])
+     }else edge(p,0,rear,D,-h,t,along,play);
+     edge(p,1,z0,z1,D,-t,frontJ,play);
+     if(lid){
+       edge(p,0,D,rear,l,-t,along,play);edge(p,1,l,r,rear,t,backJ,play)
+     }else{
+       arc(p,0,0,R,0,pi*1.25,50);edge(p,1,-3*t,-h,rear,t,backJ,play)
+     }
+     for(const x of [0,right])part('Flanc '+(x?'droit':'gauche')+(lid?' du couvercle':' du socle'),p,lid?[]:[[0,0,hole]],'yz',x,lid)
+   }
+   // Éprouvette avec le même trou, un pivot, un tenon et sa mortaise.
+   const j=[[-1.5*t,1.5*t]];
+   let q=[[-4*t,-3*t],[4*t,-3*t]];edge(q,1,-3*t,3*t,4*t,-t,j,play);
+   q.push([-4*t,3*t]);part('Test • palier',q,[[-t,0,hole]],'',0,false,sample);
+   q=[[-3*t,-t/2],[-2*t,-t/2],[-2*t,-3*t]];edge(q,1,-3*t,3*t,3*t,t,j);
+   q.push([-2*t,3*t],[-2*t,t/2],[-3*t,t/2]);part('Test • pivot',q,[],'',0,false,sample);
+   return {parts,sample,R,D,hole};
+ }
+ function layout(parts,gap=3){
+   // Plusieurs largeurs candidates, sans rotation pour conserver le fil du bois.
+   let sorted=parts.slice().sort((a,b)=>b.box.h-a.box.h),best;
+   const max=Math.max(...parts.map(p=>p.box.w)),total=parts.reduce((s,p)=>s+p.box.w+gap,0);
+   for(let limit=max;limit<=total+gap;limit+=Math.max(1,total/160)){
+     let rows=[],items=[],W=0,H=0;
+     for(let p of sorted){
+       let {w,h,a,b}=p.box,row=rows.find(r=>r.x+w<=limit+1e-6);
+       if(!row){row={x:0,y:H};rows.push(row);H+=h+gap}
+       items.push({p,x:row.x-a+gap,y:row.y-b+gap,id:parts.indexOf(p)+1});
+       W=Math.max(W,row.x+w);row.x+=w+gap
+     }
+     W+=2*gap;H+=gap;let score=W*H*(1+.19*Math.abs(Math.log(W/H/1.53)));
+     if(!best||score<best.score)best={W,H,items,score}
+   }
+   return best;
+ }
+ const f=x=>+x.toFixed(5);
+ function svg(sheet,labels=false){
+   const {W,H,items}=sheet;let bores='',paths='',numbers='';
+   for(const {p,x,y,id} of items){
+     for(const [a,b,r] of p.bores)bores+='<circle cx="'+f(a+x)+'" cy="'+f(b+y)+'" r="'+f(r)+'"/>\n';
+     paths+='<path id="piece-'+id+'" d="M'+p.contour.map(([a,b])=>f(a+x)+' '+f(b+y)).join('L')+'Z"><title>'+id+' · '+p.name+'</title></path>\n';
+     if(labels)numbers+='<text x="'+f(x+p.box.a+p.box.w/2)+'" y="'+f(y+p.box.b+p.box.h/2)+'">'+id+'</text>'
+   }
+   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+f(W)+'mm" height="'+f(H)+'mm" viewBox="0 0 '+f(W)+' '+f(H)+'">\n<g fill="none" stroke="#ff0000" stroke-width="0.1"><g id="perçages">'+bores+'</g>\n<g id="contours">'+paths+'</g></g>'+(labels?'<g fill="#2556a5" font-size="5" text-anchor="middle" dominant-baseline="central">'+numbers+'</g>':'')+'</svg>'
+ }
+ return {make,layout,svg,area,bounds,arc};
+})();
+if(typeof module!=='undefined')module.exports=Geo;

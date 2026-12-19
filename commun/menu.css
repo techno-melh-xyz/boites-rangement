@@ -1,0 +1,27 @@
+#menu-boites{background:#152442;color:white;flex:none;font:500 .94rem/1.35 "Segoe UI",Arial,sans-serif;position:relative;z-index:4}
+#menu-boites *{box-sizing:border-box}
+#menu-boites .menu-row{display:flex;align-items:center;gap:26px;padding:0 25px;min-height:60px}
+#menu-boites a{display:flex;align-items:center;gap:9px;color:inherit;text-decoration:none;flex:none}
+#menu-boites a:focus-visible{outline:2px solid #a9cdff;outline-offset:-3px}
+#menu-boites .menu-brand{font-size:1.05rem;font-weight:650;letter-spacing:-.3px;white-space:nowrap}
+#menu-boites .menu-brand svg{width:34px;height:34px}
+#menu-boites .menu-nav{align-self:stretch;display:flex;align-items:stretch;gap:4px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#738ab0 transparent;min-width:0}
+#menu-boites .menu-nav a{border-bottom:3px solid transparent;padding:3px 15px 0;color:#d3dff1;white-space:nowrap}
+#menu-boites .menu-nav a:hover,#menu-boites .menu-nav a[aria-current]{background:#263b60;color:white;border-color:#76a8ff}
+#menu-boites .menu-admin{font-size:.875rem;color:#e3ecff;margin-left:auto;padding:8px 11px;border:1px solid #526586;border-radius:8px}
+#menu-boites .menu-admin:hover{background:#304568}
+#menu-boites .menu-admin svg{width:17px;height:17px}
+#menu-boites dialog{color:#193252;padding:24px;width:min(440px,90%);border:none;border-radius:15px;box-shadow:0 12px 40px #091a3e26;line-height:1.5}
+#menu-boites dialog::backdrop{background:#0b182c88}
+#menu-boites dialog p{margin:12px 0}
+#menu-boites dialog a{color:#2358d3;text-decoration:underline}
+#menu-boites dialog button{display:inline-block;background:#245bdb;color:white;border:none;cursor:pointer;font:inherit;border-radius:8px;padding:8px 14px;margin:14px 12px 0 0}
+#menu-boites dialog [value=close]{background:#edf1f8;color:#182d4e}
+@media(max-width:900px){
+ #menu-boites .menu-row{padding:10px 15px 0;gap:8px;flex-wrap:wrap}
+ #menu-boites .menu-nav{order:3;flex:0 0 100%;min-height:42px}
+ #menu-boites .menu-brand{font-size:.95rem}
+ #menu-boites .menu-nav a{padding:3px 12px 0;font-size:.88rem}
+ #menu-boites .menu-admin{font-size:.81rem;padding:7px}
+}
+@media(max-width:410px){#menu-boites .menu-admin span{display:none}#menu-boites .menu-brand svg{width:29px;height:29px}}

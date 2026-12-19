@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boîtes de rangement · Fablab des Loges</title>
+<link rel="stylesheet" href="commun/menu.css">
+<link rel="stylesheet" href="commun/accueil.css">
+</head>
+<body>
+<div id="menu-boites"></div>
+<main>
+<h1>Boîtes de rangement</h1>
+<p>Choisis un modèle, ajuste ses dimensions et exporte le plan de découpe laser.</p>
+<div id="catalogue"></div>
+<noscript>Active JavaScript pour utiliser le <a href="boite-charniere/index.html">générateur de boîte à charnière</a>.</noscript>
+</main>
+<template id="hinge">
+<div class="apercu">
+<canvas aria-label="Aperçu de la boîte à charnière. Fais glisser pour pivoter."></canvas>
+<label>Ouverture <input type="range" min="0" max="110" value="55"><output>55°</output></label>
+</div>
+<div class="fiche">
+<div class="spec">10 pièces · Découpe SVG</div>
+<h2></h2>
+<p>Le couvercle pivote sur deux tenons découpés dans la traverse arrière. Aucune charnière métallique à ajouter.</p>
+<ul><li>Socle et couvercle réglables</li><li>Épaisseur de 2 à 6 mm</li><li>Éprouvette et guide de montage</li></ul>
+<a>Ouvrir le générateur</a>
+</div>
+</template>
+<script src="boite-charniere/earcut.js"></script>
+<script src="boite-charniere/geometry.js"></script>
+<script src="boite-charniere/view.js"></script>
+<script src="commun/accueil.js"></script>
+<script src="commun/menu.js"></script>
+</body></html>
